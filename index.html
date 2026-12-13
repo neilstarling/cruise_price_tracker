@@ -21,7 +21,6 @@
         </span>
       </a>
       <nav class="header-actions" aria-label="App actions">
-        <button class="button button-quiet" id="settings-button" type="button">Settings</button>
         <button class="button button-quiet" id="import-button" type="button">Import JSON</button>
         <button class="button button-gold" id="export-button" type="button">Export JSON</button>
       </nav>
@@ -34,12 +33,10 @@
           <h1 id="page-title">Queens Grill<br><span>fare tracker</span></h1>
           <p class="hero-description">Keep the details close. Compare suite fares, voyage dates and nightly cost in one private, personal collection.</p>
           <div class="hero-actions">
-            <button class="button button-gold button-large" id="add-button" type="button">
-              <span aria-hidden="true">＋</span> Add cruise screenshot
+            <button class="button button-gold button-large" id="manual-add-button" type="button">
+              <span aria-hidden="true">＋</span> Add a cruise
             </button>
-            <button class="button button-hero-secondary" id="manual-add-button" type="button">Enter details manually</button>
           </div>
-          <input id="file-input" class="visually-hidden" type="file" accept="image/*" multiple>
         </div>
         <div class="hero-aside" aria-hidden="true">
           <span class="hero-rule"></span>
@@ -70,7 +67,7 @@
               <select id="sort-order">
                 <option value="nightly">Cost per night · low to high</option>
                 <option value="total">Total price · low to high</option>
-                <option value="departure">Departure · soonest first</option>
+                <option value="departure" selected>Departure · soonest first</option>
                 <option value="duration">Duration · shortest first</option>
                 <option value="added">Date added · newest first</option>
               </select>
@@ -80,16 +77,12 @@
         </div>
 
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
-        <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
-          <span>Drop cruise screenshots to add them</span>
-        </div>
         <div id="cruise-list" class="cruise-list"></div>
         <div id="empty-state" class="empty-state">
           <div class="empty-emblem" aria-hidden="true">Q</div>
           <h3>A voyage worth keeping</h3>
-          <p>Add a screenshot of a Queens Grill listing and your fare details will appear here.</p>
-          <button class="button button-outline" id="empty-add-button" type="button">Add your first screenshot</button>
-          <button class="button button-outline" id="empty-manual-button" type="button">Enter details manually</button>
+          <p>Enter the details of a Queens Grill voyage and compare your saved fares here.</p>
+          <button class="button button-outline" id="empty-manual-button" type="button">Add your first cruise</button>
         </div>
       </section>
     </main>
@@ -98,25 +91,6 @@
       <span>Made for the pleasure of planning.</span>
       <span>Your collection stays in this browser.</span>
     </footer>
-
-    <dialog id="settings-dialog" class="app-dialog">
-      <form method="dialog" class="dialog-shell">
-        <div class="dialog-heading">
-          <div>
-            <p class="eyebrow">CONNECTION</p>
-            <h2>Gemini API settings</h2>
-          </div>
-          <button class="icon-button" value="cancel" aria-label="Close settings">×</button>
-        </div>
-        <label class="field-label" for="api-key">Google Gemini API key</label>
-        <input id="api-key" class="text-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
-        <p class="field-help">Your key is saved only in this browser and sent directly to Google when you process a screenshot. Anyone with access to this browser can use it.</p>
-        <div class="dialog-actions">
-          <button class="button button-outline" id="clear-key-button" type="button">Remove key</button>
-          <button class="button button-gold" id="save-settings-button" type="button">Save key</button>
-        </div>
-      </form>
-    </dialog>
 
     <dialog id="edit-dialog" class="app-dialog app-dialog-wide">
       <form id="edit-form" class="dialog-shell">
@@ -137,8 +111,27 @@
           <label><span>Return date</span><input class="text-input" name="return_date" type="date" required></label>
           <label><span>Departure port</span><input class="text-input" name="departure_port" required></label>
           <label><span>Arrival port</span><input class="text-input" name="arrival_port" required></label>
+          <label><span>Cabin number</span><input class="text-input" name="cabin_number"></label>
+          <label><span>Cabin location</span>
+            <select class="text-input" name="cabin_location">
+              <option value="">Select location</option>
+              <option value="Port">Port</option>
+              <option value="Starboard">Starboard</option>
+            </select>
+          </label>
+          <label><span>Cabin position</span>
+            <select class="text-input" name="cabin_position">
+              <option value="">Select position</option>
+              <option value="Front">Front</option>
+              <option value="Front midships">Front midships</option>
+              <option value="Midships">Midships</option>
+              <option value="Aft midships">Aft midships</option>
+              <option value="Aft">Aft</option>
+            </select>
+          </label>
           <label><span>Price per person</span><input class="text-input" name="price_per_person" type="number" min="0.01" step="0.01" required></label>
           <label><span>Currency</span><input class="text-input" name="currency" maxlength="3" required></label>
+          <label><span>Total onboard spend</span><input class="text-input" name="total_onboard_spend" type="number" min="0" step="0.01"></label>
           <label class="form-grid-wide"><span>Promotions or notes</span><textarea class="text-input" name="promo_notes" rows="3"></textarea></label>
         </div>
         <p id="edit-error" class="form-error" role="alert" hidden></p>

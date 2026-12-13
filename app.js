@@ -1,18 +1,4 @@
 const STORAGE_KEY = "cunard-queens-grill-cruises";
-const API_KEY_STORAGE = "cunard-gemini-api-key";
-const API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const FREE_MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.1-flash-lite"
-];
-const RETRYABLE_API_STATUSES = new Set([429, 500, 502, 503, 504]);
-const MAX_MODEL_ATTEMPTS = 2;
-const MODEL_RETRY_DELAY_MS = 3000;
-const IMAGE_DB_NAME = "cunard-queens-grill-share-inbox";
-const IMAGE_STORE_NAME = "shared-images";
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const CRUISE_FIELDS = [
   "cruise_number",
   "ship",
@@ -22,17 +8,18 @@ const CRUISE_FIELDS = [
   "return_date",
   "departure_port",
   "arrival_port",
+  "cabin_number",
+  "cabin_location",
+  "cabin_position",
   "price_per_person",
   "currency",
+  "total_onboard_spend",
   "promo_notes"
 ];
 
 const elements = {
-  addButton: document.querySelector("#add-button"),
-  emptyAddButton: document.querySelector("#empty-add-button"),
   manualAddButton: document.querySelector("#manual-add-button"),
   emptyManualButton: document.querySelector("#empty-manual-button"),
-  fileInput: document.querySelector("#file-input"),
   status: document.querySelector("#status-message"),
   list: document.querySelector("#cruise-list"),
   empty: document.querySelector("#empty-state"),
@@ -40,26 +27,26 @@ const elements = {
   printButton: document.querySelector("#print-button"),
   shipFilter: document.querySelector("#ship-filter"),
   sortOrder: document.querySelector("#sort-order"),
-  settingsDialog: document.querySelector("#settings-dialog"),
-  apiKey: document.querySelector("#api-key"),
   editDialog: document.querySelector("#edit-dialog"),
   editForm: document.querySelector("#edit-form"),
   editError: document.querySelector("#edit-error"),
   importDialog: document.querySelector("#import-dialog"),
   importForm: document.querySelector("#import-form"),
   importFile: document.querySelector("#import-file"),
-  importError: document.querySelector("#import-error"),
-  dropOverlay: document.querySelector("#drop-overlay")
+  importError: document.querySelector("#import-error")
 };
 
 let cruises = loadCruises();
-let pendingFiles = [];
-let dragDepth = 0;
 
-function showStatus(message, kind = "info", busy = false) {
+try {
+  localStorage.removeItem("cunard-gemini-api-key");
+} catch (error) {
+  queueMicrotask(() => showStatus(`Could not remove the unused screenshot API key: ${error.message}`, "error"));
+}
+
+function showStatus(message, kind = "info") {
   elements.status.textContent = message;
   elements.status.dataset.kind = kind;
-  elements.status.dataset.busy = String(busy);
   elements.status.hidden = !message;
 }
 
@@ -98,21 +85,35 @@ function normalizeCruise(source) {
     const value = source[field];
     if (field === "nights" || field === "price_per_person") {
       cruise[field] = Number(value);
+    } else if (field === "total_onboard_spend") {
+      cruise[field] = value === "" || value == null ? "" : Number(value);
     } else {
       cruise[field] = typeof value === "string" ? value.trim() : "";
     }
   }
   cruise.currency = cruise.currency.toUpperCase();
 
-  const requiredFields = CRUISE_FIELDS.filter((field) => field !== "promo_notes");
+  const optionalFields = ["cabin_number", "cabin_location", "cabin_position", "total_onboard_spend", "promo_notes"];
+  const requiredFields = CRUISE_FIELDS.filter((field) => !optionalFields.includes(field));
   if (requiredFields.some((field) => cruise[field] === "" || cruise[field] === null || Number.isNaN(cruise[field]))) {
-    throw new Error("Every cruise field is required, including a promotion note (which may be empty).");
+    throw new Error("Every required cruise field must be provided.");
   }
   if (!Number.isInteger(cruise.nights) || cruise.nights < 1) {
     throw new Error("Nights must be a positive whole number.");
   }
   if (!Number.isFinite(cruise.price_per_person) || cruise.price_per_person <= 0) {
     throw new Error("Price per person must be a positive number.");
+  }
+  if (cruise.total_onboard_spend !== "" &&
+    (!Number.isFinite(cruise.total_onboard_spend) || cruise.total_onboard_spend < 0)) {
+    throw new Error("Total onboard spend must be zero or a positive number.");
+  }
+  if (cruise.cabin_location && !["Port", "Starboard"].includes(cruise.cabin_location)) {
+    throw new Error("Cabin location must be Port or Starboard.");
+  }
+  if (cruise.cabin_position &&
+    !["Front", "Front midships", "Midships", "Aft midships", "Aft"].includes(cruise.cabin_position)) {
+    throw new Error("Cabin position is not valid.");
   }
   if (!isValidDate(cruise.departure_date) || !isValidDate(cruise.return_date)) {
     throw new Error("Departure and return dates must use YYYY-MM-DD.");
@@ -169,11 +170,11 @@ function renderCruises() {
     elements.empty.hidden = false;
     elements.empty.querySelector("h3").textContent = "No voyages for this ship";
     elements.empty.querySelector("p").textContent = "Choose another ship filter to see your saved cruises.";
-    elements.empty.querySelector("#empty-add-button").hidden = true;
+    elements.empty.querySelector("#empty-manual-button").hidden = true;
   } else {
     elements.empty.querySelector("h3").textContent = "A voyage worth keeping";
-    elements.empty.querySelector("p").textContent = "Add a screenshot of a Queens Grill listing and your fare details will appear here.";
-    elements.empty.querySelector("#empty-add-button").hidden = false;
+    elements.empty.querySelector("p").textContent = "Enter the details of a Queens Grill voyage and compare your saved fares here.";
+    elements.empty.querySelector("#empty-manual-button").hidden = false;
   }
 }
 
@@ -197,10 +198,16 @@ function createCruiseCard(cruise) {
         <div><span class="itinerary-label">Departs</span><strong class="departure-date"></strong><small class="departure-port"></small></div>
         <div><span class="itinerary-label">Returns</span><strong class="return-date"></strong><small class="arrival-port"></small></div>
       </div>
+      <div class="cabin-details">
+        <div><span class="metric-label">Cabin number</span><strong class="cabin-number"></strong></div>
+        <div><span class="metric-label">Cabin location</span><strong class="cabin-location"></strong></div>
+        <div><span class="metric-label">Cabin position</span><strong class="cabin-position"></strong></div>
+      </div>
       <div class="card-metrics">
         <div><span class="metric-label">Duration</span><span class="metric-value nights"></span></div>
         <div><span class="metric-label">Price per person</span><span class="metric-value price-pp"></span></div>
         <div><span class="metric-label">Total suite</span><span class="metric-value total-price"></span></div>
+        <div><span class="metric-label">Total onboard spend</span><span class="metric-value onboard-spend"></span></div>
         <div class="metric-highlight"><span class="metric-label">Per night · suite</span><span class="metric-value nightly-total"></span></div>
       </div>
       <p class="promo-notes" hidden></p>
@@ -216,9 +223,15 @@ function createCruiseCard(cruise) {
   putText(".departure-port", cruise.departure_port);
   putText(".return-date", formatDate(cruise.return_date));
   putText(".arrival-port", cruise.arrival_port);
+  putText(".cabin-number", cruise.cabin_number || "Not recorded");
+  putText(".cabin-location", cruise.cabin_location || "Not recorded");
+  putText(".cabin-position", cruise.cabin_position || "Not recorded");
   putText(".nights", `${cruise.nights} nights`);
   putText(".price-pp", formatMoney(cruise.price_per_person, cruise.currency));
   putText(".total-price", formatMoney(cruise.total_room_cost, cruise.currency));
+  putText(".onboard-spend", cruise.total_onboard_spend === ""
+    ? "Not recorded"
+    : formatMoney(cruise.total_onboard_spend, cruise.currency));
   putText(".nightly-total", formatMoney(cruise.cost_per_night_total, cruise.currency));
   putText(".added-date", `Added ${formatDate(cruise.date_added.slice(0, 10))}`);
 
@@ -254,222 +267,20 @@ function formatMoney(value, currency) {
 function openEditor(cruise) {
   elements.editError.hidden = true;
   document.querySelector("#edit-id").value = cruise?.id ?? "";
-  document.querySelector("#edit-title").textContent = cruise ? "Edit cruise" : "Review extracted cruise";
+  document.querySelector("#edit-title").textContent = cruise ? "Edit cruise" : "Add cruise";
+  const defaults = { departure_port: "Southampton", arrival_port: "Southampton" };
   for (const field of CRUISE_FIELDS) {
     const input = elements.editForm.elements.namedItem(field);
-    input.value = cruise?.[field] ?? "";
+    input.value = cruise?.[field] ?? defaults[field] ?? "";
   }
   elements.editDialog.showModal();
 }
 
-function readApiKey() {
-  try {
-    return localStorage.getItem(API_KEY_STORAGE)?.trim() ?? "";
-  } catch (error) {
-    showStatus(`Could not access browser storage: ${error.message}`, "error");
-    return "";
-  }
-}
-
-async function processFiles(fileList) {
-  const files = Array.from(fileList);
-  if (!files.length) return;
-  const apiKey = readApiKey();
-  if (!apiKey) {
-    pendingFiles.push(...files);
-    showStatus("Add your Gemini API key in Settings to process the selected screenshot(s).", "error");
-    if (!elements.settingsDialog.open) elements.settingsDialog.showModal();
-    return;
-  }
-
-  for (const file of files) {
-    try {
-      if (!file.type.startsWith("image/")) throw new Error(`${file.name || "A shared file"} is not an image.`);
-      if (file.size > MAX_IMAGE_BYTES) throw new Error(`${file.name || "Image"} is larger than the 20 MB limit.`);
-      showStatus(`Sending ${file.name || "shared screenshot"} to Gemini…`, "info", true);
-      const extracted = await extractCruise(file, apiKey);
-      showStatus(`${file.name || "Screenshot"} extracted. Review the details below.`);
-      openEditor(extracted);
-      const saved = await waitForEditorResult();
-      if (saved) showStatus(`${file.name || "Screenshot"} was added to your collection.`, "success");
-      else showStatus(`${file.name || "Screenshot"} was extracted but not saved.`, "info");
-    } catch (error) {
-      showStatus(`Could not process ${file.name || "the screenshot"}: ${error.message}`, "error");
-    }
-  }
-}
-
-function waitForEditorResult() {
-  return new Promise((resolve) => {
-    const onSaved = () => { cleanup(); resolve(true); };
-    const onClosed = () => { cleanup(); resolve(false); };
-    const cleanup = () => {
-      elements.editForm.removeEventListener("cruise-saved", onSaved);
-      elements.editDialog.removeEventListener("close", onClosed);
-    };
-    elements.editForm.addEventListener("cruise-saved", onSaved, { once: true });
-    elements.editDialog.addEventListener("close", onClosed, { once: true });
-  });
-}
-
-async function extractCruise(file, apiKey) {
-  const imageBase64 = await fileToBase64(file);
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      cruise_number: { type: "STRING" },
-      ship: { type: "STRING" },
-      destination: { type: "STRING" },
-      nights: { type: "INTEGER" },
-      departure_date: { type: "STRING" },
-      return_date: { type: "STRING" },
-      departure_port: { type: "STRING" },
-      arrival_port: { type: "STRING" },
-      price_per_person: { type: "NUMBER" },
-      currency: { type: "STRING" },
-      promo_notes: { type: "STRING" }
-    },
-    required: CRUISE_FIELDS
-  };
-  const prompt = `Read this Cunard cruise listing screenshot and extract the Queens Grill fare details. Return only a JSON object matching the provided schema. Use ISO dates (YYYY-MM-DD), an integer for nights, a numeric price per person without currency symbols, a three-letter currency code, and an empty string if no promotion is shown. Do not guess unreadable values; if an essential field cannot be read, use an empty string.`;
-  const requestBody = JSON.stringify({
-    contents: [{
-      role: "user",
-      parts: [
-        { text: prompt },
-        { inline_data: { mime_type: file.type, data: imageBase64 } }
-      ]
-    }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: schema }
-  });
-  let payload;
-
-  for (const [index, model] of FREE_MODELS.entries()) {
-    const url = new URL(`${API_BASE_URL}/${model}:generateContent`);
-    url.searchParams.set("key", apiKey);
-    let modelSucceeded = false;
-
-    for (let attempt = 1; attempt <= MAX_MODEL_ATTEMPTS; attempt += 1) {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: requestBody
-      });
-
-      if (response.ok) {
-        try {
-          payload = await response.json();
-        } catch {
-          throw new Error(`Gemini ${model} returned an unreadable response.`);
-        }
-        modelSucceeded = true;
-        break;
-      }
-
-      const message = await readGeminiError(response, model);
-      const isHighDemand = response.status === 503 || message.toLowerCase().includes("high demand");
-      const shouldRetryModel = isHighDemand && attempt < MAX_MODEL_ATTEMPTS;
-
-      if (shouldRetryModel) {
-        console.warn(`${model} is busy (attempt ${attempt}/${MAX_MODEL_ATTEMPTS}); retrying in 3 seconds.`);
-        showStatus(`Gemini ${model} is busy; retrying in 3 seconds (attempt ${attempt}/${MAX_MODEL_ATTEMPTS})…`, "info", true);
-        await new Promise((resolve) => setTimeout(resolve, MODEL_RETRY_DELAY_MS));
-        continue;
-      }
-
-      const hasFallback = index < FREE_MODELS.length - 1;
-      const shouldTryFallback = RETRYABLE_API_STATUSES.has(response.status) || isHighDemand;
-      if (!shouldTryFallback || !hasFallback) {
-        const detail = shouldTryFallback ? `All Gemini fallback models were unavailable. ${message}` : message;
-        throw new Error(detail);
-      }
-
-      const nextModel = FREE_MODELS[index + 1];
-      console.warn(`${model} is temporarily unavailable (HTTP ${response.status}); trying ${nextModel}.`);
-      showStatus(`Gemini ${model} is busy; trying ${nextModel}…`, "info", true);
-      break;
-    }
-
-    if (modelSucceeded) break;
-  }
-
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("Gemini returned an invalid response object.");
-  }
-
-  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim();
-  if (!text) throw new Error("Gemini did not return cruise details. Try a clearer screenshot.");
-  let parsed;
-  try {
-    parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
-  } catch {
-    throw new Error("Gemini's response was not valid JSON. Try again or enter the details manually.");
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Gemini's response did not contain a cruise object.");
-  }
-  return parsed;
-}
-
-async function readGeminiError(response, model) {
-  const body = await response.text();
-  if (!body) return `Gemini ${model} request failed (HTTP ${response.status}).`;
-
-  try {
-    const errorPayload = JSON.parse(body);
-    return errorPayload.error?.message || `Gemini ${model} request failed (HTTP ${response.status}).`;
-  } catch {
-    return body;
-  }
-}
-
-async function fileToBase64(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-  }
-  return btoa(binary);
-}
-
-elements.addButton.addEventListener("click", () => elements.fileInput.click());
-elements.emptyAddButton.addEventListener("click", () => elements.fileInput.click());
 elements.manualAddButton.addEventListener("click", () => openEditor(null));
 elements.emptyManualButton.addEventListener("click", () => openEditor(null));
-elements.fileInput.addEventListener("change", (event) => {
-  processFiles(event.target.files);
-  event.target.value = "";
-});
 elements.shipFilter.addEventListener("change", renderCruises);
 elements.sortOrder.addEventListener("change", renderCruises);
 elements.printButton.addEventListener("click", () => window.print());
-
-document.querySelector("#settings-button").addEventListener("click", () => {
-  elements.apiKey.value = readApiKey();
-  elements.settingsDialog.showModal();
-});
-document.querySelector("#save-settings-button").addEventListener("click", () => {
-  const key = elements.apiKey.value.trim();
-  try {
-    if (key) localStorage.setItem(API_KEY_STORAGE, key);
-    else localStorage.removeItem(API_KEY_STORAGE);
-    elements.settingsDialog.close();
-    showStatus(key ? "Gemini API key saved in this browser." : "Gemini API key removed.", "success");
-    if (key && pendingFiles.length) processFiles(pendingFiles.splice(0));
-  } catch (error) {
-    showStatus(`Could not save the API key: ${error.message}`, "error");
-  }
-});
-document.querySelector("#clear-key-button").addEventListener("click", () => {
-  elements.apiKey.value = "";
-  try {
-    localStorage.removeItem(API_KEY_STORAGE);
-    showStatus("Gemini API key removed.", "success");
-  } catch (error) {
-    showStatus(`Could not remove the API key: ${error.message}`, "error");
-  }
-});
 
 elements.editForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -485,7 +296,6 @@ elements.editForm.addEventListener("submit", (event) => {
       : [updated, ...cruises];
     if (!saveCruises(next)) return;
     elements.editDialog.close();
-    elements.editForm.dispatchEvent(new Event("cruise-saved"));
   } catch (error) {
     elements.editError.textContent = error.message;
     elements.editError.hidden = false;
@@ -544,89 +354,11 @@ function mergeCruises(current, imported) {
   return merged;
 }
 
-let dragLeaveTimer;
-document.addEventListener("dragenter", (event) => {
-  if (!Array.from(event.dataTransfer?.types ?? []).includes("Files")) return;
-  event.preventDefault();
-  dragDepth += 1;
-  elements.dropOverlay.classList.add("is-visible");
-});
-document.addEventListener("dragover", (event) => {
-  if (Array.from(event.dataTransfer?.types ?? []).includes("Files")) event.preventDefault();
-});
-document.addEventListener("dragleave", (event) => {
-  if (!Array.from(event.dataTransfer?.types ?? []).includes("Files")) return;
-  dragDepth = Math.max(0, dragDepth - 1);
-  clearTimeout(dragLeaveTimer);
-  dragLeaveTimer = setTimeout(() => {
-    if (dragDepth === 0) elements.dropOverlay.classList.remove("is-visible");
-  }, 50);
-});
-document.addEventListener("drop", (event) => {
-  if (!Array.from(event.dataTransfer?.types ?? []).includes("Files")) return;
-  event.preventDefault();
-  dragDepth = 0;
-  elements.dropOverlay.classList.remove("is-visible");
-  processFiles(event.dataTransfer.files);
-});
-document.addEventListener("paste", (event) => {
-  const images = Array.from(event.clipboardData?.items ?? [])
-    .filter((item) => item.type.startsWith("image/"))
-    .map((item) => item.getAsFile())
-    .filter(Boolean);
-  if (images.length) {
-    event.preventDefault();
-    processFiles(images);
-  }
-});
-
-async function openShareDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(IMAGE_DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(IMAGE_STORE_NAME)) {
-        request.result.createObjectStore(IMAGE_STORE_NAME, { keyPath: "id" });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Could not open the shared image inbox."));
-  });
-}
-
-async function drainSharedImages() {
-  if (!("indexedDB" in window)) return;
-  let database;
-  try {
-    database = await openShareDatabase();
-    const transaction = database.transaction(IMAGE_STORE_NAME, "readwrite");
-    const store = transaction.objectStore(IMAGE_STORE_NAME);
-    const images = await new Promise((resolve, reject) => {
-      const request = store.getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("Could not read shared screenshots."));
-    });
-    store.clear();
-    await new Promise((resolve, reject) => {
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error ?? new Error("Could not clear the shared image inbox."));
-      transaction.onabort = () => reject(transaction.error ?? new Error("Could not clear the shared image inbox."));
-    });
-    if (images.length) await processFiles(images.map((entry) => entry.file));
-  } catch (error) {
-    showStatus(`Could not receive shared screenshots: ${error.message}`, "error");
-  } finally {
-    database?.close();
-  }
-}
-
 if ("serviceWorker" in navigator && isSecureContext) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").then(() => drainSharedImages()).catch((error) => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
       showStatus(`Offline support could not be enabled: ${error.message}`, "error");
     });
-  });
-  navigator.serviceWorker.addEventListener("message", (event) => {
-    if (event.data?.type === "shared-images-ready") drainSharedImages();
   });
 }
 
