@@ -10,7 +10,7 @@ Serve this folder over `localhost` (for example, `python -m http.server 8000`) a
 
 Choose **Add a cruise** and enter the voyage details. New cruises default to Southampton for both departure and arrival ports. Fare prices are recorded in GBP and onboard spend in USD. Cabin number, cabin location, cabin position, onboard spend, and promotions or notes are optional.
 
-Enter one itinerary stop per night. Each day starts as **Day at Sea**; choose a saved destination or add a new one. Destinations are saved in this browser, alphabetized in the list, and included in JSON backups.
+Enter one itinerary stop per night. Day 1 is the day after departure; the final day is automatically set to the arrival port. Each day starts as **Day at Sea**; choose a saved destination or add a new one. Destinations are saved in this browser, alphabetized in the list, and included in JSON backups.
 
 ## Deploy to GitHub Pages
 

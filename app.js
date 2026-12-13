@@ -102,7 +102,7 @@ function collectDestinations(savedDestinations, cruiseList) {
   const unique = new Map();
   for (const value of [
     ...savedDestinations,
-    ...cruiseList.flatMap((cruise) => cruise.itinerary ?? [])
+    ...cruiseList.flatMap((cruise) => [...(cruise.itinerary ?? []), cruise.arrival_port])
   ]) {
     if (typeof value !== "string") continue;
     const name = value.trim();
@@ -168,11 +168,18 @@ function normalizeCruise(source) {
     const entry = cruise.itinerary[index];
     return typeof entry === "string" && entry.trim() ? entry.trim() : DAY_AT_SEA;
   });
+  cruise.itinerary[cruise.nights - 1] = cruise.arrival_port;
+  const cabinPositionAliases = {
+    "Front midships": "Midship Front",
+    Midships: "Midship",
+    "Aft midships": "Midship Aft"
+  };
+  cruise.cabin_position = cabinPositionAliases[cruise.cabin_position] ?? cruise.cabin_position;
   if (cruise.cabin_location && !["Port", "Starboard"].includes(cruise.cabin_location)) {
     throw new Error("Cabin location must be Port or Starboard.");
   }
   if (cruise.cabin_position &&
-    !["Front", "Front midships", "Midships", "Aft midships", "Aft"].includes(cruise.cabin_position)) {
+    !["Front", "Midship Front", "Midship", "Midship Aft", "Aft"].includes(cruise.cabin_position)) {
     throw new Error("Cabin position is not valid.");
   }
   if (!isValidDate(cruise.departure_date) || !isValidDate(cruise.return_date)) {
@@ -221,7 +228,12 @@ function renderItineraryFields(values = getItineraryValues()) {
     select.className = "text-input";
     select.name = "itinerary";
     select.setAttribute("aria-label", `Day ${index + 1} destination`);
-    setDestinationOptions(select, values[index] ?? DAY_AT_SEA);
+    const isFinalDay = index === count - 1;
+    setDestinationOptions(
+      select,
+      isFinalDay ? elements.editForm.elements.namedItem("arrival_port").value.trim() : values[index] ?? DAY_AT_SEA
+    );
+    select.disabled = isFinalDay;
     select.addEventListener("change", () => {
       if (select.value === ADD_DESTINATION_VALUE) {
         select.value = select.dataset.previousValue || DAY_AT_SEA;
@@ -246,17 +258,29 @@ function getItineraryValues() {
 
 function getItineraryDayLabel(index) {
   const departureDate = elements.editForm.elements.namedItem("departure_date").value;
-  if (!isValidDate(departureDate)) return `Day ${index + 1}`;
-  const date = new Date(`${departureDate}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + index);
-  return `Day ${index + 1} · ${formatDate(date.toISOString().slice(0, 10))}`;
+  const returnDate = elements.editForm.elements.namedItem("return_date").value;
+  const nights = Number(elements.editForm.elements.namedItem("nights").value);
+  return formatItineraryDayLabel(departureDate, returnDate, nights, index);
+}
+
+function formatItineraryDayLabel(departureDate, returnDate, nights, index) {
+  const day = `Day ${index + 1}`;
+  let date = index === nights - 1 && isValidDate(returnDate) ? returnDate : "";
+  if (!date && isValidDate(departureDate)) {
+    const dateValue = new Date(`${departureDate}T12:00:00Z`);
+    dateValue.setUTCDate(dateValue.getUTCDate() + index + 1);
+    date = dateValue.toISOString().slice(0, 10);
+  }
+  return date ? `${day} · ${formatDate(date)}` : day;
 }
 
 function setDestinationOptions(select, selectedValue) {
   select.replaceChildren();
+  const arrivalPort = elements.editForm.elements.namedItem("arrival_port").value.trim();
+  const sortedDestinations = collectDestinations([...destinations, arrivalPort], []);
   const choices = [
     { value: DAY_AT_SEA, label: DAY_AT_SEA },
-    ...destinations.map((destination) => ({ value: destination, label: destination })),
+    ...sortedDestinations.map((destination) => ({ value: destination, label: destination })),
     { value: ADD_DESTINATION_VALUE, label: "Add a new destination" }
   ];
   for (const choice of choices) {
@@ -266,7 +290,7 @@ function setDestinationOptions(select, selectedValue) {
     select.append(option);
   }
   const normalizedValue = selectedValue?.toLocaleLowerCase();
-  const destination = destinations.find((item) => item.toLocaleLowerCase() === normalizedValue);
+  const destination = sortedDestinations.find((item) => item.toLocaleLowerCase() === normalizedValue);
   select.value = selectedValue === DAY_AT_SEA ? DAY_AT_SEA : destination ?? DAY_AT_SEA;
   select.dataset.previousValue = select.value;
 }
@@ -355,7 +379,7 @@ function createCruiseCard(cruise) {
   cruise.itinerary.forEach((destination, index) => {
     const item = document.createElement("li");
     const day = document.createElement("span");
-    day.textContent = `Day ${index + 1}`;
+    day.textContent = formatItineraryDayLabel(cruise.departure_date, cruise.return_date, cruise.nights, index);
     const stop = document.createElement("strong");
     stop.textContent = destination;
     item.append(day, stop);
@@ -426,7 +450,7 @@ elements.editForm.addEventListener("submit", (event) => {
   const source = Object.fromEntries(CRUISE_FIELDS
     .filter((field) => field !== "itinerary")
     .map((field) => [field, formData.get(field)]));
-  source.itinerary = formData.getAll("itinerary");
+  source.itinerary = getItineraryValues();
   const existingId = document.querySelector("#edit-id").value;
   const existing = cruises.find((cruise) => cruise.id === existingId);
   try {
@@ -443,6 +467,8 @@ elements.editForm.addEventListener("submit", (event) => {
 });
 elements.editForm.elements.namedItem("nights").addEventListener("input", () => renderItineraryFields());
 elements.editForm.elements.namedItem("departure_date").addEventListener("change", () => renderItineraryFields());
+elements.editForm.elements.namedItem("return_date").addEventListener("change", () => renderItineraryFields());
+elements.editForm.elements.namedItem("arrival_port").addEventListener("input", () => renderItineraryFields());
 document.querySelector("#cancel-edit-button").addEventListener("click", () => elements.editDialog.close());
 document.querySelector("#close-edit-button").addEventListener("click", () => elements.editDialog.close());
 
