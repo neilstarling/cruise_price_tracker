@@ -1,4 +1,4 @@
-const CACHE_NAME = "cunard-queens-grill-v2";
+const CACHE_NAME = "cunard-queens-grill-v3";
 const APP_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

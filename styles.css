@@ -132,6 +132,11 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 .itinerary-label, .metric-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .itinerary strong { display: block; color: var(--navy); font-size: 11px; font-weight: 600; }
 .itinerary small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.itinerary-summary { padding-top: 14px; }
+.itinerary-days { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 15px; margin: 0; padding: 0; list-style: none; }
+.itinerary-days li { display: flex; justify-content: space-between; gap: 10px; font-size: 10px; }
+.itinerary-days li span { color: var(--muted); }
+.itinerary-days strong { color: var(--navy); font-size: 10px; font-weight: 600; text-align: right; }
 .cabin-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 0 0; }
 .cabin-details strong { display: block; overflow-wrap: anywhere; color: var(--navy); font-size: 11px; font-weight: 600; }
 .card-metrics { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 10px; padding-top: 16px; }
@@ -148,7 +153,7 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 .empty-state[hidden] { display: none; }
 .site-footer { display: flex; justify-content: space-between; gap: 20px; padding: 17px clamp(22px, 7.8vw, 120px); border-top: 1px solid var(--line); color: #838991; background: var(--paper); font-size: 10px; }
 
-.app-dialog { width: min(94vw, 510px); max-height: 90vh; padding: 0; border: 1px solid #e6e1d6; border-radius: 5px; color: var(--ink); background: var(--paper); box-shadow: 0 22px 80px rgba(0,0,0,.24); }
+.app-dialog { width: min(94vw, 510px); max-height: 90vh; overflow: auto; padding: 0; border: 1px solid #e6e1d6; border-radius: 5px; color: var(--ink); background: var(--paper); box-shadow: 0 22px 80px rgba(0,0,0,.24); }
 .app-dialog::backdrop { background: rgba(8,20,36,.57); backdrop-filter: blur(2px); }
 .app-dialog-wide { width: min(94vw, 720px); }
 .dialog-shell { padding: 27px; }
@@ -157,7 +162,8 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 .dialog-heading h2 { margin: 0; font-size: 27px; }
 .icon-button { width: 33px; height: 33px; border: 0; border-radius: 50%; color: #747b83; background: transparent; font-size: 25px; line-height: 1; }
 .icon-button:hover { color: var(--navy); background: var(--cream); }
-.field-label, .form-grid label > span { display: block; margin-bottom: 7px; color: var(--navy); font-size: 11px; font-weight: 700; }
+.field-label, .form-grid label > span, .form-grid-wide > .field-label { display: block; margin-bottom: 7px; color: var(--navy); font-size: 11px; font-weight: 700; }
+.field-help-inline { color: var(--muted); font-size: 10px; font-weight: 400; }
 .text-input { width: 100%; min-height: 42px; border: 1px solid #ded9ce; border-radius: 3px; padding: 10px 11px; color: var(--ink); background: #fff; font-size: 12px; }
 .text-input:focus { border-color: var(--gold); }
 .field-help { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
@@ -166,6 +172,9 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 .form-grid label { min-width: 0; }
 .form-grid textarea { resize: vertical; }
 .form-grid-wide { grid-column: 1 / -1; }
+.itinerary-fields { display: grid; gap: 8px; }
+.itinerary-entry { display: grid; grid-template-columns: minmax(110px, .7fr) minmax(0, 1.3fr); align-items: center; gap: 11px; }
+.itinerary-entry > span { color: var(--muted); font-size: 11px; }
 .form-error { margin: 14px 0 0; color: var(--danger); font-size: 11px; line-height: 1.5; }
 .file-picker { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 13px; border: 1px solid var(--line); border-radius: 3px; color: var(--navy); font-size: 11px; font-weight: 600; }
 .file-picker input { max-width: 220px; color: var(--muted); font-size: 10px; }
@@ -200,6 +209,7 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
   .card-body { padding: 0 16px 16px; }
   .card-foot { padding-right: 16px; padding-left: 16px; }
   .card-destination { font-size: 21px; }
+  .itinerary-days { grid-template-columns: 1fr; }
   .cabin-details { grid-template-columns: 1fr 1fr; }
   .card-metrics { grid-template-columns: 1fr 1fr; row-gap: 16px; }
   .metric-highlight { grid-column: 1 / -1; padding: 12px 0 0; border-top: 1px solid var(--gold-light); border-left: 0; }
@@ -207,6 +217,7 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
   .dialog-shell { padding: 21px; }
   .form-grid { grid-template-columns: 1fr; gap: 12px; }
   .form-grid-wide { grid-column: auto; }
+  .itinerary-entry { grid-template-columns: 1fr; gap: 5px; }
   .file-picker { align-items: flex-start; flex-direction: column; }
   .file-picker input { max-width: 100%; }
 }

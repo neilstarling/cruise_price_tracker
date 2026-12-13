@@ -111,6 +111,10 @@
           <label><span>Return date</span><input class="text-input" name="return_date" type="date" required></label>
           <label><span>Departure port</span><input class="text-input" name="departure_port" required></label>
           <label><span>Arrival port</span><input class="text-input" name="arrival_port" required></label>
+          <div class="form-grid-wide">
+            <p class="field-label">Itinerary <span class="field-help-inline">(one entry per night)</span></p>
+            <div id="itinerary-fields" class="itinerary-fields"></div>
+          </div>
           <label><span>Cabin number</span><input class="text-input" name="cabin_number"></label>
           <label><span>Cabin location</span>
             <select class="text-input" name="cabin_location">
@@ -129,15 +133,33 @@
               <option value="Aft">Aft</option>
             </select>
           </label>
-          <label><span>Price per person</span><input class="text-input" name="price_per_person" type="number" min="0.01" step="0.01" required></label>
-          <label><span>Currency</span><input class="text-input" name="currency" maxlength="3" required></label>
-          <label><span>Total onboard spend</span><input class="text-input" name="total_onboard_spend" type="number" min="0" step="0.01"></label>
+          <label><span>Price per person (GBP)</span><input class="text-input" name="price_per_person" type="number" min="0.01" step="0.01" required></label>
+          <label><span>Total onboard spend (USD)</span><input class="text-input" name="total_onboard_spend" type="number" min="0" step="0.01"></label>
           <label class="form-grid-wide"><span>Promotions or notes</span><textarea class="text-input" name="promo_notes" rows="3"></textarea></label>
         </div>
         <p id="edit-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button class="button button-outline" id="cancel-edit-button" type="button">Cancel</button>
           <button class="button button-gold" type="submit">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="destination-dialog" class="app-dialog">
+      <form id="destination-form" class="dialog-shell">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">ITINERARY</p>
+            <h2>Add a new destination</h2>
+          </div>
+          <button class="icon-button" id="close-destination-button" type="button" aria-label="Close destination form">×</button>
+        </div>
+        <label class="field-label" for="new-destination">Destination name</label>
+        <input id="new-destination" class="text-input" autocomplete="off" required>
+        <p id="destination-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="button button-outline" id="cancel-destination-button" type="button">Cancel</button>
+          <button class="button button-gold" type="submit">Add destination</button>
         </div>
       </form>
     </dialog>
