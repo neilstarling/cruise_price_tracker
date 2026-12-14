@@ -9,6 +9,10 @@ const CRUISE_FIELDS = [
   "nights",
   "departure_date",
   "return_date",
+  "status",
+  "deposit_paid",
+  "remaining_balance",
+  "map_url",
   "departure_port",
   "arrival_port",
   "cabin_number",
@@ -29,7 +33,15 @@ const elements = {
   count: document.querySelector("#cruise-count"),
   printButton: document.querySelector("#print-button"),
   shipFilter: document.querySelector("#ship-filter"),
+  statusFilter: document.querySelector("#status-filter"),
   sortOrder: document.querySelector("#sort-order"),
+  cruisesTab: document.querySelector("#cruises-tab"),
+  settingsTab: document.querySelector("#settings-tab"),
+  cruisesPanel: document.querySelector("#cruises-panel"),
+  settingsPanel: document.querySelector("#settings-panel"),
+  settingsDestinationForm: document.querySelector("#settings-destination-form"),
+  settingsNewDestination: document.querySelector("#settings-new-destination"),
+  settingsDestinations: document.querySelector("#settings-destinations"),
   editDialog: document.querySelector("#edit-dialog"),
   editForm: document.querySelector("#edit-form"),
   editError: document.querySelector("#edit-error"),
@@ -44,18 +56,8 @@ const elements = {
   importError: document.querySelector("#import-error")
 };
 
-let destinations = loadDestinations();
 let cruises = loadCruises();
-const knownCruiseDestinations = collectDestinations(destinations, cruises);
-if (knownCruiseDestinations.length !== destinations.length ||
-  knownCruiseDestinations.some((destination, index) => destination !== destinations[index])) {
-  try {
-    localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(knownCruiseDestinations));
-    destinations = knownCruiseDestinations;
-  } catch (error) {
-    queueMicrotask(() => showStatus(`Could not save your destination list: ${error.message}`, "error"));
-  }
-}
+let destinations = loadDestinations(cruises);
 let pendingDestinationSelect = null;
 
 try {
@@ -83,10 +85,10 @@ function loadCruises() {
   }
 }
 
-function loadDestinations() {
+function loadDestinations(cruiseList) {
   try {
     const saved = localStorage.getItem(DESTINATIONS_STORAGE_KEY);
-    if (!saved) return [];
+    if (!saved) return collectDestinations([], cruiseList);
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
       throw new Error("Saved destinations are not a list of names.");
@@ -114,7 +116,7 @@ function collectDestinations(savedDestinations, cruiseList) {
 
 function saveCruises(nextCruises, importedDestinations = []) {
   try {
-    const nextDestinations = collectDestinations([...destinations, ...importedDestinations], nextCruises);
+    const nextDestinations = collectDestinations([...destinations, ...importedDestinations], []);
     localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(nextDestinations));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCruises));
     destinations = nextDestinations;
@@ -135,8 +137,10 @@ function normalizeCruise(source) {
   const cruise = {};
   for (const field of CRUISE_FIELDS) {
     const value = source[field];
-    if (field === "nights" || field === "price_per_person") {
+    if (["nights", "price_per_person"].includes(field)) {
       cruise[field] = Number(value);
+    } else if (["deposit_paid", "remaining_balance"].includes(field)) {
+      cruise[field] = value === "" || value == null ? "" : Number(value);
     } else if (field === "itinerary") {
       if (value !== undefined && !Array.isArray(value)) {
         throw new Error("Cruise itinerary must be a list of daily destinations.");
@@ -149,7 +153,10 @@ function normalizeCruise(source) {
     }
   }
 
-  const optionalFields = ["cabin_number", "cabin_location", "cabin_position", "itinerary", "total_onboard_spend", "promo_notes"];
+  const optionalFields = [
+    "status", "cabin_number", "cabin_location", "cabin_position", "itinerary",
+    "total_onboard_spend", "promo_notes", "deposit_paid", "remaining_balance", "map_url"
+  ];
   const requiredFields = CRUISE_FIELDS.filter((field) => !optionalFields.includes(field));
   if (requiredFields.some((field) => cruise[field] === "" || cruise[field] === null || Number.isNaN(cruise[field]))) {
     throw new Error("Every required cruise field must be provided.");
@@ -163,6 +170,27 @@ function normalizeCruise(source) {
   if (cruise.total_onboard_spend !== "" &&
     (!Number.isFinite(cruise.total_onboard_spend) || cruise.total_onboard_spend < 0)) {
     throw new Error("Total onboard spend must be zero or a positive number.");
+  }
+  for (const field of ["deposit_paid", "remaining_balance"]) {
+    if (cruise[field] !== "" && (!Number.isFinite(cruise[field]) || cruise[field] < 0)) {
+      throw new Error(`${field === "deposit_paid" ? "Deposit paid" : "Remaining balance"} must be zero or a positive number.`);
+    }
+  }
+  cruise.status = source.status || "upcoming";
+  if (!["completed", "upcoming", "potential"].includes(cruise.status)) {
+    throw new Error("Cruise status must be completed, upcoming, or potential.");
+  }
+  if (cruise.map_url) {
+    let mapUrl;
+    try {
+      mapUrl = new URL(cruise.map_url);
+    } catch {
+      throw new Error("CruiseGlobe map URL must be a valid web address.");
+    }
+    if (!["https:", "http:"].includes(mapUrl.protocol)) {
+      throw new Error("CruiseGlobe map URL must use HTTP or HTTPS.");
+    }
+    cruise.map_url = mapUrl.href;
   }
   cruise.itinerary = Array.from({ length: cruise.nights }, (_, index) => {
     const entry = cruise.itinerary[index];
@@ -189,6 +217,7 @@ function normalizeCruise(source) {
     throw new Error("Return date cannot be before departure date.");
   }
   const totalRoomCost = cruise.price_per_person * 2;
+  cruise.balance_due_date = getBalanceDueDate(cruise.departure_date);
   return {
     ...cruise,
     currency: "GBP",
@@ -198,6 +227,12 @@ function normalizeCruise(source) {
     cost_per_night_total: totalRoomCost / cruise.nights,
     cost_per_night_pp: cruise.price_per_person / cruise.nights
   };
+}
+
+function getBalanceDueDate(departureDate) {
+  const date = new Date(`${departureDate}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 120);
+  return date.toISOString().slice(0, 10);
 }
 
 function isValidDate(value) {
@@ -296,7 +331,10 @@ function setDestinationOptions(select, selectedValue) {
 }
 
 function renderCruises() {
-  const filtered = cruises.filter((cruise) => elements.shipFilter.value === "all" || cruise.ship === elements.shipFilter.value);
+  const filtered = cruises.filter((cruise) =>
+    (elements.shipFilter.value === "all" || cruise.ship === elements.shipFilter.value) &&
+    (elements.statusFilter.value === "all" || cruise.status === elements.statusFilter.value)
+  );
   const sorters = {
     nightly: (a, b) => a.cost_per_night_total - b.cost_per_night_total,
     total: (a, b) => a.total_room_cost - b.total_room_cost,
@@ -309,12 +347,13 @@ function renderCruises() {
   elements.count.textContent = String(cruises.length);
   elements.printButton.disabled = filtered.length === 0;
   elements.list.replaceChildren(...filtered.map(createCruiseCard));
+  renderSettingsDestinations();
   elements.empty.hidden = cruises.length > 0;
   elements.list.hidden = filtered.length === 0;
   if (cruises.length > 0 && filtered.length === 0) {
     elements.empty.hidden = false;
-    elements.empty.querySelector("h3").textContent = "No voyages for this ship";
-    elements.empty.querySelector("p").textContent = "Choose another ship filter to see your saved cruises.";
+    elements.empty.querySelector("h3").textContent = "No matching voyages";
+    elements.empty.querySelector("p").textContent = "Choose different ship or status filters to see your saved cruises.";
     elements.empty.querySelector("#empty-manual-button").hidden = true;
   } else {
     elements.empty.querySelector("h3").textContent = "A voyage worth keeping";
@@ -333,6 +372,9 @@ function createCruiseCard(cruise) {
         <p class="cruise-number"></p>
       </div>
       <div class="card-actions">
+        <button type="button" class="map-button">Map</button>
+        <button type="button" class="email-share-button">Email PDF</button>
+        <button type="button" class="whatsapp-share-button">WhatsApp PDF</button>
         <button type="button" class="edit-button">Edit</button>
         <button type="button" class="delete-button">Delete</button>
       </div>
@@ -353,10 +395,14 @@ function createCruiseCard(cruise) {
         <div><span class="metric-label">Cabin position</span><strong class="cabin-position"></strong></div>
       </div>
       <div class="card-metrics">
+        <div><span class="metric-label">Status</span><span class="metric-value cruise-status"></span></div>
         <div><span class="metric-label">Duration</span><span class="metric-value nights"></span></div>
         <div><span class="metric-label">Price per person</span><span class="metric-value price-pp"></span></div>
         <div><span class="metric-label">Total suite</span><span class="metric-value total-price"></span></div>
         <div><span class="metric-label">Total onboard spend</span><span class="metric-value onboard-spend"></span></div>
+        <div><span class="metric-label">Deposit paid</span><span class="metric-value deposit-paid"></span></div>
+        <div><span class="metric-label">Remaining balance</span><span class="metric-value remaining-balance"></span></div>
+        <div><span class="metric-label">Balance due</span><span class="metric-value balance-due-date"></span></div>
         <div class="metric-highlight"><span class="metric-label">Per night · suite</span><span class="metric-value nightly-total"></span></div>
       </div>
       <p class="promo-notes" hidden></p>
@@ -372,6 +418,7 @@ function createCruiseCard(cruise) {
   putText(".departure-port", cruise.departure_port);
   putText(".return-date", formatDate(cruise.return_date));
   putText(".arrival-port", cruise.arrival_port);
+  putText(".cruise-status", cruise.status[0].toUpperCase() + cruise.status.slice(1));
   putText(".cabin-number", cruise.cabin_number || "Not recorded");
   putText(".cabin-location", cruise.cabin_location || "Not recorded");
   putText(".cabin-position", cruise.cabin_position || "Not recorded");
@@ -391,6 +438,9 @@ function createCruiseCard(cruise) {
   putText(".onboard-spend", cruise.total_onboard_spend === ""
     ? "Not recorded"
     : formatMoney(cruise.total_onboard_spend, "USD"));
+  putText(".deposit-paid", cruise.deposit_paid === "" ? "Not recorded" : formatMoney(cruise.deposit_paid, cruise.currency));
+  putText(".remaining-balance", cruise.remaining_balance === "" ? "Not recorded" : formatMoney(cruise.remaining_balance, cruise.currency));
+  putText(".balance-due-date", formatDate(cruise.balance_due_date));
   putText(".nightly-total", formatMoney(cruise.cost_per_night_total, cruise.currency));
   putText(".added-date", `Added ${formatDate(cruise.date_added.slice(0, 10))}`);
 
@@ -401,6 +451,16 @@ function createCruiseCard(cruise) {
   }
 
   card.querySelector(".edit-button").addEventListener("click", () => openEditor(cruise));
+  card.querySelector(".map-button").addEventListener("click", () => {
+    if (!cruise.map_url) {
+      showStatus(`Add a CruiseGlobe map URL to ${cruise.cruise_number} first.`, "info");
+      openEditor(cruise);
+      return;
+    }
+    window.open(cruise.map_url, "_blank", "noopener,noreferrer");
+  });
+  card.querySelector(".email-share-button").addEventListener("click", () => shareCruise(cruise, "email"));
+  card.querySelector(".whatsapp-share-button").addEventListener("click", () => shareCruise(cruise, "whatsapp"));
   card.querySelector(".delete-button").addEventListener("click", () => {
     if (window.confirm(`Delete ${cruise.cruise_number} from your saved voyages?`)) {
       saveCruises(cruises.filter((item) => item.id !== cruise.id));
@@ -423,25 +483,190 @@ function formatMoney(value, currency) {
   }
 }
 
+function renderSettingsDestinations() {
+  elements.settingsDestinations.replaceChildren();
+  if (!destinations.length) {
+    const empty = document.createElement("p");
+    empty.className = "settings-empty";
+    empty.textContent = "No destinations yet. Add one above to use it in an itinerary.";
+    elements.settingsDestinations.append(empty);
+    return;
+  }
+  for (const destination of destinations) {
+    const row = document.createElement("div");
+    row.className = "settings-destination-row";
+    const name = document.createElement("span");
+    name.textContent = destination;
+    const actions = document.createElement("div");
+    actions.className = "destination-actions";
+    const edit = document.createElement("button");
+    edit.className = "button button-outline";
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openDestinationEditor(destination));
+    const remove = document.createElement("button");
+    remove.className = "button button-outline delete-button";
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", () => {
+      if (!window.confirm(`Remove "${destination}" from your saved destinations? Existing itineraries will be preserved.`)) return;
+      saveDestinations(destinations.filter((item) => item !== destination));
+    });
+    actions.append(edit, remove);
+    row.append(name, actions);
+    elements.settingsDestinations.append(row);
+  }
+}
+
+function saveDestinations(nextDestinations) {
+  const sorted = collectDestinations(nextDestinations, []);
+  try {
+    localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(sorted));
+    destinations = sorted;
+    renderSettingsDestinations();
+    return true;
+  } catch (error) {
+    showStatus(`Could not save your destination list: ${error.message}`, "error");
+    return false;
+  }
+}
+
+function openDestinationEditor(destination) {
+  document.querySelector("#destination-edit-original").value = destination;
+  document.querySelector("#destination-edit-name").value = destination;
+  document.querySelector("#destination-edit-error").hidden = true;
+  document.querySelector("#destination-edit-dialog").showModal();
+}
+
+function createCruiseShareText(cruise) {
+  return [
+    `${cruise.ship} · ${cruise.destination}`,
+    `Cruise ${cruise.cruise_number} · ${cruise.status}`,
+    `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)} · ${cruise.nights} nights`,
+    `${cruise.departure_port} to ${cruise.arrival_port}`,
+    `Price per person: ${formatMoney(cruise.price_per_person, cruise.currency)}`,
+    `Deposit paid: ${cruise.deposit_paid === "" ? "Not recorded" : formatMoney(cruise.deposit_paid, cruise.currency)}`,
+    `Remaining balance: ${cruise.remaining_balance === "" ? "Not recorded" : formatMoney(cruise.remaining_balance, cruise.currency)}`,
+    `Balance due: ${formatDate(cruise.balance_due_date)}`,
+    ...(cruise.map_url ? [`Cruise map: ${cruise.map_url}`] : [])
+  ];
+}
+
+function createCruisePdf(cruise) {
+  const lines = [
+    "CUNARD QUEENS GRILL - CRUISE DETAILS",
+    "",
+    ...createCruiseShareText(cruise),
+    "",
+    "Itinerary:",
+    ...cruise.itinerary.map((stop, index) =>
+      `${formatItineraryDayLabel(cruise.departure_date, cruise.return_date, cruise.nights, index)}: ${stop}`
+    ),
+    "",
+    `Cabin: ${cruise.cabin_number || "Not recorded"} · ${cruise.cabin_location || "Location not recorded"} · ${cruise.cabin_position || "Position not recorded"}`,
+    `Total suite: ${formatMoney(cruise.total_room_cost, cruise.currency)}`,
+    `Total onboard spend: ${cruise.total_onboard_spend === "" ? "Not recorded" : formatMoney(cruise.total_onboard_spend, "USD")}`,
+    ...(cruise.promo_notes ? ["", `Notes: ${cruise.promo_notes}`] : [])
+  ];
+  const pages = [];
+  for (let index = 0; index < lines.length; index += 42) pages.push(lines.slice(index, index + 42));
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+  ];
+  const pageRefs = [];
+  for (const pageLines of pages) {
+    const pageNumber = objects.length + 1;
+    const contentNumber = pageNumber + 1;
+    pageRefs.push(`${pageNumber} 0 R`);
+    const commands = ["BT", "/F1 10 Tf", "50 790 Td", "14 TL"];
+    for (const line of pageLines) {
+      const safeLine = line.normalize("NFKD")
+        .replace(/[£]/g, "GBP ")
+        .replace(/[€]/g, "EUR ")
+        .replace(/[–—]/g, "-")
+        .replace(/·/g, "|")
+        .replace(/[^\x20-\x7e]/g, "?")
+        .replaceAll("\\", "\\\\")
+        .replaceAll("(", "\\(")
+        .replaceAll(")", "\\)");
+      commands.push(`(${safeLine}) Tj`, "T*");
+    }
+    commands.push("ET");
+    const stream = commands.join("\n");
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentNumber} 0 R >>`);
+    objects.push(`<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`);
+  }
+  objects[1] = `<< /Type /Pages /Kids [${pageRefs.join(" ")}] /Count ${pageRefs.length} >>`;
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const object of objects) {
+    offsets.push(new TextEncoder().encode(pdf).length);
+    pdf += `${offsets.length - 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xrefOffset = new TextEncoder().encode(pdf).length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return new Blob([pdf], { type: "application/pdf" });
+}
+
+function shareCruise(cruise, channel) {
+  const pdf = createCruisePdf(cruise);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(pdf);
+  link.download = `cunard-cruise-${cruise.cruise_number.replace(/[^a-z0-9-]/gi, "-")}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  const text = `${createCruiseShareText(cruise).join("\n")}\n\nAttach the downloaded cruise PDF to this message.`;
+  const shareUrl = channel === "email"
+    ? `mailto:?subject=${encodeURIComponent(`Cruise details: ${cruise.ship} - ${cruise.destination}`)}&body=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(shareUrl, "_blank", "noopener,noreferrer");
+  showStatus(`Cruise PDF downloaded. Attach it to your ${channel === "email" ? "email" : "WhatsApp"} message.`, "success");
+}
+
 function openEditor(cruise) {
   elements.editError.hidden = true;
   document.querySelector("#edit-id").value = cruise?.id ?? "";
   document.querySelector("#edit-title").textContent = cruise ? "Edit cruise" : "Add cruise";
-  const defaults = { departure_port: "Southampton", arrival_port: "Southampton" };
+  const defaults = { departure_port: "Southampton", arrival_port: "Southampton", status: "upcoming" };
   for (const field of CRUISE_FIELDS) {
     if (field === "itinerary") continue;
     const input = elements.editForm.elements.namedItem(field);
     input.value = cruise?.[field] ?? defaults[field] ?? "";
   }
   renderItineraryFields(cruise?.itinerary ?? []);
+  elements.editForm.elements.namedItem("balance_due_date").value = cruise?.balance_due_date ?? "";
   elements.editDialog.showModal();
 }
 
 elements.manualAddButton.addEventListener("click", () => openEditor(null));
 elements.emptyManualButton.addEventListener("click", () => openEditor(null));
 elements.shipFilter.addEventListener("change", renderCruises);
+elements.statusFilter.addEventListener("change", renderCruises);
 elements.sortOrder.addEventListener("change", renderCruises);
 elements.printButton.addEventListener("click", () => window.print());
+elements.cruisesTab.addEventListener("click", () => {
+  elements.cruisesPanel.hidden = false;
+  elements.settingsPanel.hidden = true;
+  elements.cruisesTab.classList.add("is-active");
+  elements.settingsTab.classList.remove("is-active");
+  elements.cruisesTab.setAttribute("aria-selected", "true");
+  elements.settingsTab.setAttribute("aria-selected", "false");
+});
+elements.settingsTab.addEventListener("click", () => {
+  elements.cruisesPanel.hidden = true;
+  elements.settingsPanel.hidden = false;
+  elements.settingsTab.classList.add("is-active");
+  elements.cruisesTab.classList.remove("is-active");
+  elements.settingsTab.setAttribute("aria-selected", "true");
+  elements.cruisesTab.setAttribute("aria-selected", "false");
+  renderSettingsDestinations();
+});
 
 elements.editForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -466,7 +691,13 @@ elements.editForm.addEventListener("submit", (event) => {
   }
 });
 elements.editForm.elements.namedItem("nights").addEventListener("input", () => renderItineraryFields());
-elements.editForm.elements.namedItem("departure_date").addEventListener("change", () => renderItineraryFields());
+elements.editForm.elements.namedItem("departure_date").addEventListener("change", () => {
+  const departureDate = elements.editForm.elements.namedItem("departure_date").value;
+  elements.editForm.elements.namedItem("balance_due_date").value = isValidDate(departureDate)
+    ? getBalanceDueDate(departureDate)
+    : "";
+  renderItineraryFields();
+});
 elements.editForm.elements.namedItem("return_date").addEventListener("change", () => renderItineraryFields());
 elements.editForm.elements.namedItem("arrival_port").addEventListener("input", () => renderItineraryFields());
 document.querySelector("#cancel-edit-button").addEventListener("click", () => elements.editDialog.close());
@@ -483,12 +714,8 @@ elements.destinationForm.addEventListener("submit", (event) => {
   }
 
   const destination = destinations.find((item) => item.toLocaleLowerCase() === enteredName.toLocaleLowerCase()) ?? enteredName;
-  const nextDestinations = collectDestinations([...destinations, destination], []);
-  try {
-    localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(nextDestinations));
-    destinations = nextDestinations;
-  } catch (error) {
-    elements.destinationError.textContent = `Could not save your destination: ${error.message}`;
+  if (!saveDestinations([...destinations, destination])) {
+    elements.destinationError.textContent = "Could not save your destination. Check the message above for details.";
     elements.destinationError.hidden = false;
     return;
   }
@@ -506,6 +733,56 @@ const closeDestinationDialog = () => {
 };
 document.querySelector("#cancel-destination-button").addEventListener("click", closeDestinationDialog);
 document.querySelector("#close-destination-button").addEventListener("click", closeDestinationDialog);
+
+elements.settingsDestinationForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = elements.settingsNewDestination.value.trim();
+  if (destinations.some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+    showStatus(`"${name}" is already in your destination list.`, "error");
+    return;
+  }
+  if (saveDestinations([...destinations, name])) {
+    elements.settingsDestinationForm.reset();
+    showStatus(`"${name}" was added to your destinations.`, "success");
+  }
+});
+
+const destinationEditForm = document.querySelector("#destination-edit-form");
+const closeDestinationEdit = () => document.querySelector("#destination-edit-dialog").close();
+destinationEditForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const original = document.querySelector("#destination-edit-original").value;
+  const name = document.querySelector("#destination-edit-name").value.trim();
+  const error = document.querySelector("#destination-edit-error");
+  error.hidden = true;
+  if (destinations.some((item) => item !== original && item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+    error.textContent = "That destination already exists.";
+    error.hidden = false;
+    return;
+  }
+  const nextDestinations = destinations.map((item) => item === original ? name : item);
+  const nextCruises = cruises.map((cruise) => ({
+    ...cruise,
+    destination: cruise.destination === original ? name : cruise.destination,
+    departure_port: cruise.departure_port === original ? name : cruise.departure_port,
+    arrival_port: cruise.arrival_port === original ? name : cruise.arrival_port,
+    itinerary: cruise.itinerary.map((stop) => stop === original ? name : stop)
+  }));
+  try {
+    localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(collectDestinations(nextDestinations, [])));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCruises));
+    destinations = collectDestinations(nextDestinations, []);
+    cruises = nextCruises;
+    renderCruises();
+    closeDestinationEdit();
+    showStatus(`"${original}" was renamed to "${name}" in saved cruises and itineraries.`, "success");
+  } catch (saveError) {
+    error.textContent = `Could not save this destination: ${saveError.message}`;
+    error.hidden = false;
+  }
+});
+document.querySelector("#cancel-destination-edit-button").addEventListener("click", closeDestinationEdit);
+document.querySelector("#close-destination-edit-button").addEventListener("click", closeDestinationEdit);
 
 document.querySelector("#export-button").addEventListener("click", () => {
   const contents = JSON.stringify({

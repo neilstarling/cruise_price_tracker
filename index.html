@@ -46,12 +46,27 @@
       </section>
 
       <section class="collection" aria-labelledby="collection-title">
+        <nav class="tabs" aria-label="Collection pages">
+          <button class="tab-button is-active" id="cruises-tab" type="button" aria-selected="true">Cruises</button>
+          <button class="tab-button" id="settings-tab" type="button" aria-selected="false">Settings</button>
+        </nav>
+        <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+        <div id="cruises-panel">
         <div class="collection-heading">
           <div>
             <p class="eyebrow">YOUR PRIVATE COLLECTION</p>
             <h2 id="collection-title">Saved voyages <span id="cruise-count" class="count-badge">0</span></h2>
           </div>
           <div class="filters">
+            <label>
+              <span>Status</span>
+              <select id="status-filter">
+                <option value="all">All statuses</option>
+                <option value="completed">Completed</option>
+                <option value="upcoming">Upcoming</option>
+                <option value="potential">Potential</option>
+              </select>
+            </label>
             <label>
               <span>Ship</span>
               <select id="ship-filter">
@@ -76,7 +91,6 @@
           </div>
         </div>
 
-        <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
         <div id="cruise-list" class="cruise-list"></div>
         <div id="empty-state" class="empty-state">
           <div class="empty-emblem" aria-hidden="true">Q</div>
@@ -84,6 +98,22 @@
           <p>Enter the details of a Queens Grill voyage and compare your saved fares here.</p>
           <button class="button button-outline" id="empty-manual-button" type="button">Add your first cruise</button>
         </div>
+        </div>
+        <section id="settings-panel" class="settings-panel" aria-labelledby="settings-title" hidden>
+          <div class="collection-heading">
+            <div>
+              <p class="eyebrow">PERSONALIZE YOUR TRACKER</p>
+              <h2 id="settings-title">Destinations</h2>
+            </div>
+          </div>
+          <p class="settings-description">Manage the destinations available in cruise itineraries. Existing saved itineraries are preserved if a destination is removed.</p>
+          <form id="settings-destination-form" class="settings-add-form">
+            <label class="sr-only" for="settings-new-destination">New destination name</label>
+            <input id="settings-new-destination" class="text-input" autocomplete="off" placeholder="Add a destination" required>
+            <button class="button button-gold" type="submit">Add destination</button>
+          </form>
+          <div id="settings-destinations" class="settings-destinations"></div>
+        </section>
       </section>
     </main>
 
@@ -109,6 +139,14 @@
           <label><span>Duration (nights)</span><input class="text-input" name="nights" type="number" min="1" step="1" required></label>
           <label><span>Departure date</span><input class="text-input" name="departure_date" type="date" required></label>
           <label><span>Return date</span><input class="text-input" name="return_date" type="date" required></label>
+          <label><span>Cruise status</span>
+            <select class="text-input" name="status">
+              <option value="potential">Potential</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="completed">Completed</option>
+            </select>
+          </label>
+          <label><span>Balance due date (120 days before departure)</span><input class="text-input" name="balance_due_date" type="date" readonly></label>
           <label><span>Departure port</span><input class="text-input" name="departure_port" required></label>
           <label><span>Arrival port</span><input class="text-input" name="arrival_port" required></label>
           <div class="form-grid-wide">
@@ -134,7 +172,10 @@
             </select>
           </label>
           <label><span>Price per person (GBP)</span><input class="text-input" name="price_per_person" type="number" min="0.01" step="0.01" required></label>
+          <label><span>Deposit paid (GBP)</span><input class="text-input" name="deposit_paid" type="number" min="0" step="0.01"></label>
+          <label><span>Remaining balance (GBP)</span><input class="text-input" name="remaining_balance" type="number" min="0" step="0.01"></label>
           <label><span>Total onboard spend (USD)</span><input class="text-input" name="total_onboard_spend" type="number" min="0" step="0.01"></label>
+          <label class="form-grid-wide"><span>CruiseGlobe map URL</span><input class="text-input" name="map_url" type="url" placeholder="https://thecruiseglobe.com/cruise/..."></label>
           <label class="form-grid-wide"><span>Promotions or notes</span><textarea class="text-input" name="promo_notes" rows="3"></textarea></label>
         </div>
         <p id="edit-error" class="form-error" role="alert" hidden></p>
@@ -160,6 +201,26 @@
         <div class="dialog-actions">
           <button class="button button-outline" id="cancel-destination-button" type="button">Cancel</button>
           <button class="button button-gold" type="submit">Add destination</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="destination-edit-dialog" class="app-dialog">
+      <form id="destination-edit-form" class="dialog-shell">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">SETTINGS</p>
+            <h2>Edit destination</h2>
+          </div>
+          <button class="icon-button" id="close-destination-edit-button" type="button" aria-label="Close destination editor">×</button>
+        </div>
+        <input id="destination-edit-original" type="hidden">
+        <label class="field-label" for="destination-edit-name">Destination name</label>
+        <input id="destination-edit-name" class="text-input" autocomplete="off" required>
+        <p id="destination-edit-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="button button-outline" id="cancel-destination-edit-button" type="button">Cancel</button>
+          <button class="button button-gold" type="submit">Save destination</button>
         </div>
       </form>
     </dialog>
