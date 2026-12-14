@@ -8,7 +8,7 @@ Serve this folder over `localhost` (for example, `python -m http.server 8000`) a
 
 ## Add and manage cruises
 
-Choose **Add a cruise** and enter the voyage details. New cruises default to Southampton for both departure and arrival ports and to **Upcoming** status. Mark each voyage as **Completed**, **Upcoming**, or **Potential**, then filter the collection by status. Record a deposit paid and remaining balance in GBP; the balance due date is calculated as 120 days before departure. A CruiseGlobe map URL is optional.
+Choose **Add a cruise** and enter the voyage details. New cruises default to Southampton for both departure and arrival ports and to **Upcoming** status. Mark each voyage as **Completed**, **Upcoming**, or **Potential**, then filter the collection by status. Record a deposit paid in GBP; the remaining balance is calculated as the total stateroom cost (two guests) minus the deposit. The balance due date is calculated as 120 days before departure. A CruiseGlobe map URL is optional.
 
 Enter one itinerary stop per night. Day 1 is the day after departure; the final day is automatically set to the arrival port. Each day starts as **Day at Sea**; choose a saved destination or add a new one. In **Settings**, destinations can be added, renamed, or removed. Saved destinations are alphabetized and included in JSON backups. Removing a destination does not alter existing cruise records.
 

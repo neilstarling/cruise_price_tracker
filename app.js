@@ -139,8 +139,10 @@ function normalizeCruise(source) {
     const value = source[field];
     if (["nights", "price_per_person"].includes(field)) {
       cruise[field] = Number(value);
-    } else if (["deposit_paid", "remaining_balance"].includes(field)) {
+    } else if (field === "deposit_paid") {
       cruise[field] = value === "" || value == null ? "" : Number(value);
+    } else if (field === "remaining_balance") {
+      cruise[field] = "";
     } else if (field === "itinerary") {
       if (value !== undefined && !Array.isArray(value)) {
         throw new Error("Cruise itinerary must be a list of daily destinations.");
@@ -171,10 +173,8 @@ function normalizeCruise(source) {
     (!Number.isFinite(cruise.total_onboard_spend) || cruise.total_onboard_spend < 0)) {
     throw new Error("Total onboard spend must be zero or a positive number.");
   }
-  for (const field of ["deposit_paid", "remaining_balance"]) {
-    if (cruise[field] !== "" && (!Number.isFinite(cruise[field]) || cruise[field] < 0)) {
-      throw new Error(`${field === "deposit_paid" ? "Deposit paid" : "Remaining balance"} must be zero or a positive number.`);
-    }
+  if (cruise.deposit_paid !== "" && (!Number.isFinite(cruise.deposit_paid) || cruise.deposit_paid < 0)) {
+    throw new Error("Deposit paid must be zero or a positive number.");
   }
   cruise.status = source.status || "upcoming";
   if (!["completed", "upcoming", "potential"].includes(cruise.status)) {
@@ -217,6 +217,8 @@ function normalizeCruise(source) {
     throw new Error("Return date cannot be before departure date.");
   }
   const totalRoomCost = cruise.price_per_person * 2;
+  const depositPaid = cruise.deposit_paid === "" ? 0 : cruise.deposit_paid;
+  cruise.remaining_balance = Math.round((totalRoomCost - depositPaid) * 100) / 100;
   cruise.balance_due_date = getBalanceDueDate(cruise.departure_date);
   return {
     ...cruise,
@@ -639,9 +641,22 @@ function openEditor(cruise) {
     const input = elements.editForm.elements.namedItem(field);
     input.value = cruise?.[field] ?? defaults[field] ?? "";
   }
+  updateRemainingBalance();
   renderItineraryFields(cruise?.itinerary ?? []);
   elements.editForm.elements.namedItem("balance_due_date").value = cruise?.balance_due_date ?? "";
   elements.editDialog.showModal();
+}
+
+function updateRemainingBalance() {
+  const price = Number(elements.editForm.elements.namedItem("price_per_person").value);
+  const depositValue = elements.editForm.elements.namedItem("deposit_paid").value;
+  const deposit = depositValue === "" ? 0 : Number(depositValue);
+  const balanceField = elements.editForm.elements.namedItem("remaining_balance");
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(deposit) || deposit < 0) {
+    balanceField.value = "";
+    return;
+  }
+  balanceField.value = (Math.round(price * 200 - deposit * 100) / 100).toFixed(2);
 }
 
 elements.manualAddButton.addEventListener("click", () => openEditor(null));
@@ -691,6 +706,8 @@ elements.editForm.addEventListener("submit", (event) => {
   }
 });
 elements.editForm.elements.namedItem("nights").addEventListener("input", () => renderItineraryFields());
+elements.editForm.elements.namedItem("price_per_person").addEventListener("input", updateRemainingBalance);
+elements.editForm.elements.namedItem("deposit_paid").addEventListener("input", updateRemainingBalance);
 elements.editForm.elements.namedItem("departure_date").addEventListener("change", () => {
   const departureDate = elements.editForm.elements.namedItem("departure_date").value;
   elements.editForm.elements.namedItem("balance_due_date").value = isValidDate(departureDate)
