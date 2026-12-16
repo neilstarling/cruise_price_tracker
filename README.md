@@ -26,6 +26,6 @@ Use **Export JSON** to download `cunard-cruises-backup.json`. **Import JSON** ac
 
 Use **Print voyages** to print or save a paper/PDF copy of the currently filtered and sorted cruise list. Each cruise also has **Email PDF** and **WhatsApp PDF** actions that download a PDF for that cruise and open a prefilled message; attach the downloaded PDF in the email or WhatsApp conversation. The **Map** action opens the saved CruiseGlobe URL; add the per-cruise URL in the cruise editor if one has not been saved yet.
 
-The **Calendar** tab lists every saved cruise across all years, with the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
+The **Calendar** tab lists every saved cruise across all years, with status, cabin details, and the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
 
 The app stores cruise data in this browser's `localStorage`; it is not automatically synchronized to GitHub. Review exported files before committing them, especially if they contain personal information.

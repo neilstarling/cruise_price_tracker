@@ -402,6 +402,24 @@ function createCalendarCruise(cruise) {
   dateRange.textContent = `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)}`;
   heading.append(title, dateRange);
 
+  const details = document.createElement("dl");
+  details.className = "calendar-details";
+  const status = cruise.status[0].toUpperCase() + cruise.status.slice(1);
+  for (const [labelText, valueText] of [
+    ["Status", status],
+    ["Cabin number", cruise.cabin_number || "Not recorded"],
+    ["Cabin position", cruise.cabin_position || "Not recorded"],
+    ["Cabin location", cruise.cabin_location || "Not recorded"]
+  ]) {
+    const item = document.createElement("div");
+    const label = document.createElement("dt");
+    label.textContent = labelText;
+    const value = document.createElement("dd");
+    value.textContent = valueText;
+    item.append(label, value);
+    details.append(item);
+  }
+
   const days = document.createElement("ol");
   days.className = "calendar-days";
   days.setAttribute("aria-label", `${cruise.ship}, ${cruise.nights} nights daily destinations`);
@@ -422,7 +440,7 @@ function createCalendarCruise(cruise) {
     date.setUTCDate(date.getUTCDate() + 1);
   }
 
-  section.append(heading, days);
+  section.append(heading, details, days);
   return section;
 }
 
