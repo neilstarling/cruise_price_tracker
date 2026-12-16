@@ -2,6 +2,12 @@ const STORAGE_KEY = "cunard-queens-grill-cruises";
 const DESTINATIONS_STORAGE_KEY = "cunard-queens-grill-destinations";
 const DAY_AT_SEA = "Day at Sea";
 const ADD_DESTINATION_VALUE = "__add_new_destination__";
+const SHIP_IMAGES = {
+  "Queen Mary 2": "./queen_mary_2.jpg",
+  "Queen Victoria": "./queen_victoria.jpg",
+  "Queen Elizabeth": "./queen_elizabeth.jpg",
+  "Queen Anne": "./queen_anne.jpg"
+};
 const CRUISE_FIELDS = [
   "cruise_number",
   "ship",
@@ -36,8 +42,13 @@ const elements = {
   statusFilter: document.querySelector("#status-filter"),
   sortOrder: document.querySelector("#sort-order"),
   cruisesTab: document.querySelector("#cruises-tab"),
+  calendarTab: document.querySelector("#calendar-tab"),
   settingsTab: document.querySelector("#settings-tab"),
   cruisesPanel: document.querySelector("#cruises-panel"),
+  calendarPanel: document.querySelector("#calendar-panel"),
+  calendarCruises: document.querySelector("#calendar-cruises"),
+  calendarEmpty: document.querySelector("#calendar-empty"),
+  calendarPrintButton: document.querySelector("#calendar-print-button"),
   settingsPanel: document.querySelector("#settings-panel"),
   settingsDestinationForm: document.querySelector("#settings-destination-form"),
   settingsNewDestination: document.querySelector("#settings-new-destination"),
@@ -349,6 +360,7 @@ function renderCruises() {
   elements.count.textContent = String(cruises.length);
   elements.printButton.disabled = filtered.length === 0;
   elements.list.replaceChildren(...filtered.map(createCruiseCard));
+  renderCruiseCalendar();
   renderSettingsDestinations();
   elements.empty.hidden = cruises.length > 0;
   elements.list.hidden = filtered.length === 0;
@@ -364,12 +376,63 @@ function renderCruises() {
   }
 }
 
+function renderCruiseCalendar() {
+  const sortedCruises = [...cruises].sort((a, b) =>
+    a.departure_date.localeCompare(b.departure_date) || a.ship.localeCompare(b.ship)
+  );
+  elements.calendarCruises.replaceChildren(...sortedCruises.map(createCalendarCruise));
+  elements.calendarEmpty.hidden = sortedCruises.length > 0;
+  elements.calendarPrintButton.disabled = sortedCruises.length === 0;
+}
+
+function createCalendarCruise(cruise) {
+  const section = document.createElement("section");
+  section.className = "calendar-cruise";
+
+  const heading = document.createElement("header");
+  heading.className = "calendar-cruise-heading";
+  const title = document.createElement("h3");
+  title.textContent = cruise.ship;
+  const duration = document.createElement("span");
+  duration.className = "calendar-duration";
+  duration.textContent = `${cruise.nights} ${cruise.nights === 1 ? "night" : "nights"}`;
+  title.append(" ", duration);
+  const dateRange = document.createElement("p");
+  dateRange.className = "calendar-date-range";
+  dateRange.textContent = `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)}`;
+  heading.append(title, dateRange);
+
+  const days = document.createElement("ol");
+  days.className = "calendar-days";
+  days.setAttribute("aria-label", `${cruise.ship}, ${cruise.nights} nights daily destinations`);
+  const date = new Date(`${cruise.departure_date}T12:00:00Z`);
+  for (let dayIndex = 0; dayIndex <= cruise.nights; dayIndex += 1) {
+    const dateValue = date.toISOString().slice(0, 10);
+    const destination = dayIndex === 0
+      ? cruise.departure_port
+      : cruise.itinerary[dayIndex - 1] ?? cruise.arrival_port;
+    const item = document.createElement("li");
+    const time = document.createElement("time");
+    time.dateTime = dateValue;
+    time.textContent = formatDate(dateValue);
+    const stop = document.createElement("span");
+    stop.textContent = destination;
+    item.append(time, stop);
+    days.append(item);
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+
+  section.append(heading, days);
+  return section;
+}
+
 function createCruiseCard(cruise) {
   const card = document.createElement("article");
   card.className = "cruise-card";
   card.innerHTML = `
     <div class="card-top">
       <div>
+        <img class="ship-image" alt="" loading="lazy" decoding="async">
         <span class="ship-label"></span>
         <p class="cruise-number"></p>
       </div>
@@ -413,7 +476,15 @@ function createCruiseCard(cruise) {
   `;
 
   const putText = (selector, value) => { card.querySelector(selector).textContent = value; };
-  putText(".ship-label", cruise.ship);
+  const shipImage = card.querySelector(".ship-image");
+  if (Object.hasOwn(SHIP_IMAGES, cruise.ship)) {
+    shipImage.src = SHIP_IMAGES[cruise.ship];
+    shipImage.alt = cruise.ship;
+    card.querySelector(".ship-label").hidden = true;
+  } else {
+    shipImage.hidden = true;
+    putText(".ship-label", cruise.ship);
+  }
   putText(".cruise-number", cruise.cruise_number);
   putText(".card-destination", cruise.destination);
   putText(".departure-date", formatDate(cruise.departure_date));
@@ -636,6 +707,14 @@ function openEditor(cruise) {
   document.querySelector("#edit-id").value = cruise?.id ?? "";
   document.querySelector("#edit-title").textContent = cruise ? "Edit cruise" : "Add cruise";
   const defaults = { departure_port: "Southampton", arrival_port: "Southampton", status: "upcoming" };
+  elements.editForm.querySelector("[data-legacy-ship]")?.remove();
+  if (cruise?.ship && !Object.hasOwn(SHIP_IMAGES, cruise.ship)) {
+    const legacyShip = document.createElement("option");
+    legacyShip.value = cruise.ship;
+    legacyShip.textContent = cruise.ship;
+    legacyShip.dataset.legacyShip = "";
+    elements.editForm.elements.namedItem("ship").append(legacyShip);
+  }
   for (const field of CRUISE_FIELDS) {
     if (field === "itinerary") continue;
     const input = elements.editForm.elements.namedItem(field);
@@ -665,21 +744,27 @@ elements.shipFilter.addEventListener("change", renderCruises);
 elements.statusFilter.addEventListener("change", renderCruises);
 elements.sortOrder.addEventListener("change", renderCruises);
 elements.printButton.addEventListener("click", () => window.print());
-elements.cruisesTab.addEventListener("click", () => {
-  elements.cruisesPanel.hidden = false;
-  elements.settingsPanel.hidden = true;
-  elements.cruisesTab.classList.add("is-active");
-  elements.settingsTab.classList.remove("is-active");
-  elements.cruisesTab.setAttribute("aria-selected", "true");
-  elements.settingsTab.setAttribute("aria-selected", "false");
-});
+elements.calendarPrintButton.addEventListener("click", () => window.print());
+
+function activateCollectionTab(activeTab) {
+  const tabsAndPanels = [
+    [elements.cruisesTab, elements.cruisesPanel],
+    [elements.calendarTab, elements.calendarPanel],
+    [elements.settingsTab, elements.settingsPanel]
+  ];
+  for (const [tab, panel] of tabsAndPanels) {
+    const isActive = tab === activeTab;
+    panel.hidden = !isActive;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+  }
+  document.body.dataset.activePanel = activeTab.id.replace("-tab", "");
+}
+
+elements.cruisesTab.addEventListener("click", () => activateCollectionTab(elements.cruisesTab));
+elements.calendarTab.addEventListener("click", () => activateCollectionTab(elements.calendarTab));
 elements.settingsTab.addEventListener("click", () => {
-  elements.cruisesPanel.hidden = true;
-  elements.settingsPanel.hidden = false;
-  elements.settingsTab.classList.add("is-active");
-  elements.cruisesTab.classList.remove("is-active");
-  elements.settingsTab.setAttribute("aria-selected", "true");
-  elements.cruisesTab.setAttribute("aria-selected", "false");
+  activateCollectionTab(elements.settingsTab);
   renderSettingsDestinations();
 });
 
@@ -790,6 +875,7 @@ destinationEditForm.addEventListener("submit", (event) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCruises));
     destinations = collectDestinations(nextDestinations, []);
     cruises = nextCruises;
+    document.body.dataset.activePanel = "cruises";
     renderCruises();
     closeDestinationEdit();
     showStatus(`"${original}" was renamed to "${name}" in saved cruises and itineraries.`, "success");

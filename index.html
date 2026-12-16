@@ -48,6 +48,7 @@
       <section class="collection" aria-labelledby="collection-title">
         <nav class="tabs" aria-label="Collection pages">
           <button class="tab-button is-active" id="cruises-tab" type="button" aria-selected="true">Cruises</button>
+          <button class="tab-button" id="calendar-tab" type="button" aria-selected="false">Calendar</button>
           <button class="tab-button" id="settings-tab" type="button" aria-selected="false">Settings</button>
         </nav>
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
@@ -99,6 +100,21 @@
           <button class="button button-outline" id="empty-manual-button" type="button">Add your first cruise</button>
         </div>
         </div>
+        <section id="calendar-panel" class="calendar-panel" aria-labelledby="calendar-title" hidden>
+          <div class="collection-heading calendar-heading">
+            <div>
+              <p class="eyebrow">YOUR VOYAGE DATES</p>
+              <h2 id="calendar-title">Sailing calendar</h2>
+            </div>
+            <button class="button button-gold calendar-print-button" id="calendar-print-button" type="button" disabled>Print / save PDF</button>
+          </div>
+          <p class="calendar-description">All saved cruises, across every year. Each sailing day shows its date and destination.</p>
+          <div id="calendar-cruises" class="calendar-cruises"></div>
+          <div id="calendar-empty" class="empty-state calendar-empty" hidden>
+            <h3>No sailing dates yet</h3>
+            <p>Add a cruise to see its dates and daily destinations here.</p>
+          </div>
+        </section>
         <section id="settings-panel" class="settings-panel" aria-labelledby="settings-title" hidden>
           <div class="collection-heading">
             <div>
@@ -134,7 +150,15 @@
         <input id="edit-id" type="hidden">
         <div class="form-grid">
           <label><span>Cruise number</span><input class="text-input" name="cruise_number" required></label>
-          <label><span>Ship</span><input class="text-input" name="ship" required></label>
+          <label><span>Ship</span>
+            <select class="text-input" name="ship" required>
+              <option value="">Select a ship</option>
+              <option>Queen Mary 2</option>
+              <option>Queen Victoria</option>
+              <option>Queen Elizabeth</option>
+              <option>Queen Anne</option>
+            </select>
+          </label>
           <label><span>Destination</span><input class="text-input" name="destination" required></label>
           <label><span>Duration (nights)</span><input class="text-input" name="nights" type="number" min="1" step="1" required></label>
           <label><span>Departure date</span><input class="text-input" name="departure_date" type="date" required></label>

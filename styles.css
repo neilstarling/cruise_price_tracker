@@ -126,7 +126,10 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 
 .cruise-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid #e9e4da; border-radius: 4px; background: var(--paper); box-shadow: 0 6px 24px rgba(16,35,63,.045); }
 .card-top { display: flex; justify-content: space-between; align-items: start; gap: 15px; padding: 21px 23px 16px; }
+.ship-image { display: block; width: clamp(110px, 22vw, 190px); aspect-ratio: 16 / 9; border-radius: 2px; object-fit: cover; }
+.ship-image[hidden] { display: none; }
 .ship-label { display: inline-flex; align-items: center; gap: 7px; color: var(--navy); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ship-label[hidden] { display: none; }
 .ship-label::before { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); content: ""; }
 .cruise-number { margin: 8px 0 0; color: var(--muted); font-size: 10px; letter-spacing: .08em; }
 .card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
@@ -159,6 +162,22 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 .empty-state p { max-width: 360px; margin: 0 auto 17px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .empty-state[hidden] { display: none; }
 .settings-panel[hidden], #cruises-panel[hidden] { display: none; }
+.calendar-panel[hidden] { display: none; }
+.calendar-heading { margin-bottom: 12px; }
+.calendar-heading h2 { margin: 0; }
+.calendar-description { margin: 0 0 22px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.calendar-cruises { display: grid; gap: 16px; }
+.calendar-cruise { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.calendar-cruise-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.calendar-cruise-heading h3 { margin: 0; color: var(--navy); font: 500 18px/1.3 "Playfair Display", Georgia, serif; }
+.calendar-duration { margin-left: 5px; color: var(--gold); font: 700 10px system-ui, sans-serif; letter-spacing: .04em; }
+.calendar-date-range { flex: 0 0 auto; margin: 0; color: var(--muted); font-size: 10px; }
+.calendar-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.calendar-days li { display: grid; grid-template-columns: minmax(95px, auto) minmax(0, 1fr); gap: 8px; align-items: baseline; min-width: 0; padding: 8px 10px; border-radius: 2px; background: #f7f5ef; font-size: 11px; }
+.calendar-days time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calendar-days li > span { overflow-wrap: anywhere; color: var(--navy); font-weight: 600; }
+.calendar-empty[hidden] { display: none; }
+.calendar-panel { page: calendar; }
 .settings-description { max-width: 620px; margin: -12px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .settings-add-form { display: flex; max-width: 540px; gap: 9px; margin-bottom: 20px; }
 .settings-add-form .text-input { flex: 1; }
@@ -243,6 +262,8 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
   .settings-add-form { align-items: stretch; flex-direction: column; }
   .settings-destination-row { align-items: flex-start; }
   .destination-actions { flex-shrink: 0; }
+  .calendar-cruise-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .calendar-days { grid-template-columns: 1fr 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -250,6 +271,7 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
 }
 
 @media print {
+  @page calendar { size: A4 landscape; margin: 10mm; }
   body { min-width: 0; color: #111; background: white; }
   .site-header { height: auto; padding: 0 0 14px; border-bottom: 1px solid #999; }
   .header-actions, .hero, .filters, .status-message, .card-actions, .empty-state, .site-footer { display: none !important; }
@@ -262,5 +284,29 @@ h2 { color: var(--navy); font: 500 31px/1.2 "Playfair Display", Georgia, serif; 
   .metric-highlight .metric-value { color: #5c4525; }
   .promo-notes { color: #333; background: white; }
   .card-foot { color: #555; }
+  body[data-active-panel="calendar"] .site-header,
+  body[data-active-panel="calendar"] .hero,
+  body[data-active-panel="calendar"] .tabs,
+  body[data-active-panel="calendar"] #status-message,
+  body[data-active-panel="calendar"] #cruises-panel,
+  body[data-active-panel="calendar"] #settings-panel,
+  body[data-active-panel="calendar"] .site-footer { display: none !important; }
+  body[data-active-panel="calendar"] .collection { min-height: 0; padding: 0; }
+  body[data-active-panel="calendar"] #calendar-panel { display: block !important; }
+  body[data-active-panel="calendar"] .calendar-heading { margin-bottom: 5mm; }
+  body[data-active-panel="calendar"] .calendar-heading .eyebrow { margin-bottom: 2mm; }
+  body[data-active-panel="calendar"] .calendar-heading h2 { font-size: 24pt; }
+  body[data-active-panel="calendar"] .calendar-print-button { display: none; }
+  body[data-active-panel="calendar"] .calendar-description { margin-bottom: 5mm; font-size: 9pt; }
+  body[data-active-panel="calendar"] .calendar-cruises { gap: 4mm; }
+  body[data-active-panel="calendar"] .calendar-cruise { break-inside: auto; padding: 3mm 4mm; border-color: #c9c4b8; border-radius: 0; background: white; box-shadow: none; }
+  body[data-active-panel="calendar"] .calendar-cruise-heading { break-after: avoid-page; margin-bottom: 2mm; padding-bottom: 2mm; }
+  body[data-active-panel="calendar"] .calendar-cruise-heading h3 { color: #111; font-size: 13pt; }
+  body[data-active-panel="calendar"] .calendar-duration { color: #755524; }
+  body[data-active-panel="calendar"] .calendar-date-range { color: #555; }
+  body[data-active-panel="calendar"] .calendar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5mm; }
+  body[data-active-panel="calendar"] .calendar-days li { break-inside: avoid; grid-template-columns: minmax(25mm, .9fr) minmax(0, 1.1fr); gap: 2mm; padding: 2mm 2.5mm; border: 1px solid #e8e4da; background: #faf9f6; font-size: 8pt; }
+  body[data-active-panel="calendar"] .calendar-days time { color: #555; font-size: 7.5pt; }
+  body[data-active-panel="calendar"] .calendar-days li > span { color: #18263a; }
   @page { margin: 14mm; }
 }

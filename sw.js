@@ -1,5 +1,8 @@
-const CACHE_NAME = "cunard-queens-grill-v4";
-const APP_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "cunard-queens-grill-v6";
+const APP_ASSETS = [
+  "./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg",
+  "./queen_mary_2.jpg", "./queen_victoria.jpg", "./queen_elizabeth.jpg", "./queen_anne.jpg"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS)));
