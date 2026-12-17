@@ -28,4 +28,6 @@ Use **Print voyages** to print or save a paper/PDF copy of the currently filtere
 
 The **Calendar** tab lists every saved cruise across all years, with status, cabin details, and the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
 
+The **Help** tab provides a quick guide to cruise entry, statuses and payments, itineraries, calendar, map and sharing actions, and backups.
+
 The app stores cruise data in this browser's `localStorage`; it is not automatically synchronized to GitHub. Review exported files before committing them, especially if they contain personal information.

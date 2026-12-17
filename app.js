@@ -44,12 +44,14 @@ const elements = {
   cruisesTab: document.querySelector("#cruises-tab"),
   calendarTab: document.querySelector("#calendar-tab"),
   settingsTab: document.querySelector("#settings-tab"),
+  helpTab: document.querySelector("#help-tab"),
   cruisesPanel: document.querySelector("#cruises-panel"),
   calendarPanel: document.querySelector("#calendar-panel"),
   calendarCruises: document.querySelector("#calendar-cruises"),
   calendarEmpty: document.querySelector("#calendar-empty"),
   calendarPrintButton: document.querySelector("#calendar-print-button"),
   settingsPanel: document.querySelector("#settings-panel"),
+  helpPanel: document.querySelector("#help-panel"),
   settingsDestinationForm: document.querySelector("#settings-destination-form"),
   settingsNewDestination: document.querySelector("#settings-new-destination"),
   settingsDestinations: document.querySelector("#settings-destinations"),
@@ -768,7 +770,8 @@ function activateCollectionTab(activeTab) {
   const tabsAndPanels = [
     [elements.cruisesTab, elements.cruisesPanel],
     [elements.calendarTab, elements.calendarPanel],
-    [elements.settingsTab, elements.settingsPanel]
+    [elements.settingsTab, elements.settingsPanel],
+    [elements.helpTab, elements.helpPanel]
   ];
   for (const [tab, panel] of tabsAndPanels) {
     const isActive = tab === activeTab;
@@ -785,6 +788,7 @@ elements.settingsTab.addEventListener("click", () => {
   activateCollectionTab(elements.settingsTab);
   renderSettingsDestinations();
 });
+elements.helpTab.addEventListener("click", () => activateCollectionTab(elements.helpTab));
 
 elements.editForm.addEventListener("submit", (event) => {
   event.preventDefault();

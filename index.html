@@ -50,6 +50,7 @@
           <button class="tab-button is-active" id="cruises-tab" type="button" aria-selected="true">Cruises</button>
           <button class="tab-button" id="calendar-tab" type="button" aria-selected="false">Calendar</button>
           <button class="tab-button" id="settings-tab" type="button" aria-selected="false">Settings</button>
+          <button class="tab-button" id="help-tab" type="button" aria-selected="false">Help</button>
         </nav>
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
         <div id="cruises-panel">
@@ -129,6 +130,40 @@
             <button class="button button-gold" type="submit">Add destination</button>
           </form>
           <div id="settings-destinations" class="settings-destinations"></div>
+        </section>
+        <section id="help-panel" class="help-panel" aria-labelledby="help-title" hidden>
+          <div class="collection-heading">
+            <div>
+              <p class="eyebrow">A QUICK GUIDE</p>
+              <h2 id="help-title">Using your tracker</h2>
+            </div>
+          </div>
+          <div class="help-grid">
+            <article class="help-card">
+              <h3>Add and manage cruises</h3>
+              <p>Choose <strong>Add a cruise</strong> and enter the voyage details. Use the Edit and Delete actions on a saved cruise card to update or remove it.</p>
+            </article>
+            <article class="help-card">
+              <h3>Status and payments</h3>
+              <p>Mark a cruise as Potential, Upcoming, or Completed, then filter the list by status. The remaining balance is the two-person stateroom cost minus the deposit paid. The balance due date is 120 days before departure.</p>
+            </article>
+            <article class="help-card">
+              <h3>Itineraries and destinations</h3>
+              <p>Record one stop per night; the final day is set to the arrival port. Add, rename, or remove itinerary destinations in Settings. Removing a destination does not change saved cruise itineraries.</p>
+            </article>
+            <article class="help-card">
+              <h3>Calendar</h3>
+              <p>The Calendar tab shows every saved cruise and its daily destinations, including embarkation and return dates. Use Print / save PDF to print the calendar or save it as a PDF.</p>
+            </article>
+            <article class="help-card">
+              <h3>Maps and sharing</h3>
+              <p>Save a CruiseGlobe URL in a cruise’s editor; its Map button opens that link. Email PDF and WhatsApp PDF download a cruise summary and open a prefilled message. Attach the downloaded PDF to your message.</p>
+            </article>
+            <article class="help-card">
+              <h3>Back up your collection</h3>
+              <p>Export JSON downloads a backup. Import JSON can merge it with your collection or replace the saved cruises. Your data stays in this browser unless you export or share it.</p>
+            </article>
+          </div>
         </section>
       </section>
     </main>
