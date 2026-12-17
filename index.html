@@ -63,9 +63,9 @@
             <label>
               <span>Status</span>
               <select id="status-filter">
-                <option value="all">All statuses</option>
+                <option value="all">All</option>
                 <option value="completed">Completed</option>
-                <option value="upcoming">Upcoming</option>
+                <option value="upcoming" selected>Upcoming</option>
                 <option value="potential">Potential</option>
               </select>
             </label>
@@ -145,19 +145,19 @@
             </article>
             <article class="help-card">
               <h3>Status and payments</h3>
-              <p>Mark a cruise as Potential, Upcoming, or Completed, then filter the list by status. The remaining balance is the two-person stateroom cost minus the deposit paid. The balance due date is 120 days before departure.</p>
+              <p>Mark a cruise as Potential, Upcoming, or Completed, then filter the list by status. Upcoming cruises show Days to Go, recalculated whenever the app opens. The remaining balance is the two-person stateroom cost minus the deposit paid. The balance due date is 120 days before departure.</p>
             </article>
             <article class="help-card">
-              <h3>Itineraries and destinations</h3>
-              <p>Record one stop per night; the final day is set to the arrival port. Add, rename, or remove itinerary destinations in Settings. Removing a destination does not change saved cruise itineraries.</p>
+              <h3>Cabin and destinations</h3>
+              <p>Choose the stateroom category from Q6 Queens Suite, Q5 Queens Suite, Q4 Penthouse, or Q3 Penthouse. Record one itinerary stop per night; the final day is set to the arrival port. Add, rename, or remove itinerary destinations in Settings. Removing a destination does not change saved cruise itineraries.</p>
             </article>
             <article class="help-card">
               <h3>Calendar</h3>
-              <p>The Calendar tab shows every saved cruise and its daily destinations, including embarkation and return dates. Use Print / save PDF to print the calendar or save it as a PDF.</p>
+              <p>The Calendar tab shows every saved cruise, stateroom category, and upcoming Days to Go, with daily destinations from embarkation through return. Use Print / save PDF to print the calendar or save it as a PDF.</p>
             </article>
             <article class="help-card">
-              <h3>Maps and sharing</h3>
-              <p>Save a CruiseGlobe URL in a cruise’s editor; its Map button opens that link. Email PDF and WhatsApp PDF download a cruise summary and open a prefilled message. Attach the downloaded PDF to your message.</p>
+              <h3>Maps and PDF</h3>
+              <p>Save a CruiseGlobe URL in a cruise’s editor; its Map button opens that link. Use Save as PDF to download a cruise summary.</p>
             </article>
             <article class="help-card">
               <h3>Back up your collection</h3>
@@ -213,6 +213,15 @@
             <div id="itinerary-fields" class="itinerary-fields"></div>
           </div>
           <label><span>Cabin number</span><input class="text-input" name="cabin_number"></label>
+          <label><span>Stateroom Category</span>
+            <select class="text-input" name="stateroom_category">
+              <option value="">Select category</option>
+              <option>Q6 Queens Suite</option>
+              <option>Q5 Queens Suite</option>
+              <option>Q4 Penthouse</option>
+              <option>Q3 Penthouse</option>
+            </select>
+          </label>
           <label><span>Cabin location</span>
             <select class="text-input" name="cabin_location">
               <option value="">Select location</option>

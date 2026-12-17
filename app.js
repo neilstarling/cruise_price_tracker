@@ -22,6 +22,7 @@ const CRUISE_FIELDS = [
   "departure_port",
   "arrival_port",
   "cabin_number",
+  "stateroom_category",
   "cabin_location",
   "cabin_position",
   "itinerary",
@@ -77,6 +78,10 @@ try {
   localStorage.removeItem("cunard-gemini-api-key");
 } catch (error) {
   queueMicrotask(() => showStatus(`Could not remove the unused screenshot API key: ${error.message}`, "error"));
+}
+
+function formatDaysToGo(days) {
+  return `${days} ${Math.abs(days) === 1 ? "day" : "days"}`;
 }
 
 function showStatus(message, kind = "info") {
@@ -169,7 +174,7 @@ function normalizeCruise(source) {
   }
 
   const optionalFields = [
-    "status", "cabin_number", "cabin_location", "cabin_position", "itinerary",
+    "status", "cabin_number", "stateroom_category", "cabin_location", "cabin_position", "itinerary",
     "total_onboard_spend", "promo_notes", "deposit_paid", "remaining_balance", "map_url"
   ];
   const requiredFields = CRUISE_FIELDS.filter((field) => !optionalFields.includes(field));
@@ -223,6 +228,10 @@ function normalizeCruise(source) {
     !["Front", "Midship Front", "Midship", "Midship Aft", "Aft"].includes(cruise.cabin_position)) {
     throw new Error("Cabin position is not valid.");
   }
+  if (cruise.stateroom_category &&
+    !["Q6 Queens Suite", "Q5 Queens Suite", "Q4 Penthouse", "Q3 Penthouse"].includes(cruise.stateroom_category)) {
+    throw new Error("Stateroom category is not valid.");
+  }
   if (!isValidDate(cruise.departure_date) || !isValidDate(cruise.return_date)) {
     throw new Error("Departure and return dates must use YYYY-MM-DD.");
   }
@@ -233,6 +242,7 @@ function normalizeCruise(source) {
   const depositPaid = cruise.deposit_paid === "" ? 0 : cruise.deposit_paid;
   cruise.remaining_balance = Math.round((totalRoomCost - depositPaid) * 100) / 100;
   cruise.balance_due_date = getBalanceDueDate(cruise.departure_date);
+  cruise.days_to_go = cruise.status === "upcoming" ? getDaysToGo(cruise.departure_date) : null;
   return {
     ...cruise,
     currency: "GBP",
@@ -242,6 +252,13 @@ function normalizeCruise(source) {
     cost_per_night_total: totalRoomCost / cruise.nights,
     cost_per_night_pp: cruise.price_per_person / cruise.nights
   };
+}
+
+function getDaysToGo(departureDate) {
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const departureUtc = Date.parse(`${departureDate}T00:00:00Z`);
+  return Math.round((departureUtc - todayUtc) / 86_400_000);
 }
 
 function getBalanceDueDate(departureDate) {
@@ -410,8 +427,10 @@ function createCalendarCruise(cruise) {
   for (const [labelText, valueText] of [
     ["Status", status],
     ["Cabin number", cruise.cabin_number || "Not recorded"],
+    ["Stateroom Category", cruise.stateroom_category || "Not recorded"],
     ["Cabin position", cruise.cabin_position || "Not recorded"],
-    ["Cabin location", cruise.cabin_location || "Not recorded"]
+    ["Cabin location", cruise.cabin_location || "Not recorded"],
+    ...(cruise.status === "upcoming" ? [["Days to Go", formatDaysToGo(cruise.days_to_go)]] : [])
   ]) {
     const item = document.createElement("div");
     const label = document.createElement("dt");
@@ -458,8 +477,7 @@ function createCruiseCard(cruise) {
       </div>
       <div class="card-actions">
         <button type="button" class="map-button">Map</button>
-        <button type="button" class="email-share-button">Email PDF</button>
-        <button type="button" class="whatsapp-share-button">WhatsApp PDF</button>
+        <button type="button" class="save-pdf-button">Save as PDF</button>
         <button type="button" class="edit-button">Edit</button>
         <button type="button" class="delete-button">Delete</button>
       </div>
@@ -469,6 +487,7 @@ function createCruiseCard(cruise) {
       <div class="itinerary">
         <div><span class="itinerary-label">Departs</span><strong class="departure-date"></strong><small class="departure-port"></small></div>
         <div><span class="itinerary-label">Returns</span><strong class="return-date"></strong><small class="arrival-port"></small></div>
+        <div class="days-to-go-field" hidden><span class="itinerary-label">Days to Go</span><strong class="days-to-go"></strong></div>
       </div>
       <div class="itinerary-summary">
         <span class="metric-label">Itinerary</span>
@@ -476,6 +495,7 @@ function createCruiseCard(cruise) {
       </div>
       <div class="cabin-details">
         <div><span class="metric-label">Cabin number</span><strong class="cabin-number"></strong></div>
+        <div><span class="metric-label">Stateroom Category</span><strong class="stateroom-category"></strong></div>
         <div><span class="metric-label">Cabin location</span><strong class="cabin-location"></strong></div>
         <div><span class="metric-label">Cabin position</span><strong class="cabin-position"></strong></div>
       </div>
@@ -511,8 +531,14 @@ function createCruiseCard(cruise) {
   putText(".departure-port", cruise.departure_port);
   putText(".return-date", formatDate(cruise.return_date));
   putText(".arrival-port", cruise.arrival_port);
+  const daysToGoField = card.querySelector(".days-to-go-field");
+  if (cruise.status === "upcoming") {
+    putText(".days-to-go", formatDaysToGo(cruise.days_to_go));
+    daysToGoField.hidden = false;
+  }
   putText(".cruise-status", cruise.status[0].toUpperCase() + cruise.status.slice(1));
   putText(".cabin-number", cruise.cabin_number || "Not recorded");
+  putText(".stateroom-category", cruise.stateroom_category || "Not recorded");
   putText(".cabin-location", cruise.cabin_location || "Not recorded");
   putText(".cabin-position", cruise.cabin_position || "Not recorded");
   const itinerary = card.querySelector(".itinerary-days");
@@ -552,8 +578,7 @@ function createCruiseCard(cruise) {
     }
     window.open(cruise.map_url, "_blank", "noopener,noreferrer");
   });
-  card.querySelector(".email-share-button").addEventListener("click", () => shareCruise(cruise, "email"));
-  card.querySelector(".whatsapp-share-button").addEventListener("click", () => shareCruise(cruise, "whatsapp"));
+  card.querySelector(".save-pdf-button").addEventListener("click", () => downloadCruisePdf(cruise));
   card.querySelector(".delete-button").addEventListener("click", () => {
     if (window.confirm(`Delete ${cruise.cruise_number} from your saved voyages?`)) {
       saveCruises(cruises.filter((item) => item.id !== cruise.id));
@@ -631,25 +656,21 @@ function openDestinationEditor(destination) {
   document.querySelector("#destination-edit-dialog").showModal();
 }
 
-function createCruiseShareText(cruise) {
-  return [
-    `${cruise.ship} · ${cruise.destination}`,
-    `Cruise ${cruise.cruise_number} · ${cruise.status}`,
-    `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)} · ${cruise.nights} nights`,
-    `${cruise.departure_port} to ${cruise.arrival_port}`,
-    `Price per person: ${formatMoney(cruise.price_per_person, cruise.currency)}`,
-    `Deposit paid: ${cruise.deposit_paid === "" ? "Not recorded" : formatMoney(cruise.deposit_paid, cruise.currency)}`,
-    `Remaining balance: ${cruise.remaining_balance === "" ? "Not recorded" : formatMoney(cruise.remaining_balance, cruise.currency)}`,
-    `Balance due: ${formatDate(cruise.balance_due_date)}`,
-    ...(cruise.map_url ? [`Cruise map: ${cruise.map_url}`] : [])
-  ];
-}
-
 function createCruisePdf(cruise) {
   const lines = [
     "CUNARD QUEENS GRILL - CRUISE DETAILS",
     "",
-    ...createCruiseShareText(cruise),
+    `${cruise.ship} · ${cruise.destination}`,
+    `Cruise ${cruise.cruise_number} · ${cruise.status}`,
+    `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)} · ${cruise.nights} nights`,
+    `Departure: ${cruise.departure_port} · Return: ${cruise.arrival_port}`,
+    ...(cruise.status === "upcoming" ? [`Days to Go: ${formatDaysToGo(cruise.days_to_go)}`] : []),
+    `Stateroom Category: ${cruise.stateroom_category || "Not recorded"}`,
+    `Price per person: ${formatMoney(cruise.price_per_person, cruise.currency)}`,
+    `Deposit paid: ${cruise.deposit_paid === "" ? "Not recorded" : formatMoney(cruise.deposit_paid, cruise.currency)}`,
+    `Remaining balance: ${formatMoney(cruise.remaining_balance, cruise.currency)}`,
+    `Balance due: ${formatDate(cruise.balance_due_date)}`,
+    ...(cruise.map_url ? [`Cruise map: ${cruise.map_url}`] : []),
     "",
     "Itinerary:",
     ...cruise.itinerary.map((stop, index) =>
@@ -705,7 +726,7 @@ function createCruisePdf(cruise) {
   return new Blob([pdf], { type: "application/pdf" });
 }
 
-function shareCruise(cruise, channel) {
+function downloadCruisePdf(cruise) {
   const pdf = createCruisePdf(cruise);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(pdf);
@@ -714,12 +735,7 @@ function shareCruise(cruise, channel) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-  const text = `${createCruiseShareText(cruise).join("\n")}\n\nAttach the downloaded cruise PDF to this message.`;
-  const shareUrl = channel === "email"
-    ? `mailto:?subject=${encodeURIComponent(`Cruise details: ${cruise.ship} - ${cruise.destination}`)}&body=${encodeURIComponent(text)}`
-    : `https://wa.me/?text=${encodeURIComponent(text)}`;
-  window.open(shareUrl, "_blank", "noopener,noreferrer");
-  showStatus(`Cruise PDF downloaded. Attach it to your ${channel === "email" ? "email" : "WhatsApp"} message.`, "success");
+  showStatus(`PDF saved for ${cruise.cruise_number}.`, "success");
 }
 
 function openEditor(cruise) {

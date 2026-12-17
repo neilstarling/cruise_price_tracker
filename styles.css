@@ -138,7 +138,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .card-actions .delete-button:hover { color: var(--danger); background: #fff2f0; }
 .card-body { padding: 0 23px 18px; }
 .card-destination { margin: 0 0 15px; color: var(--navy); font: 500 26.45px/1.2 "Playfair Display", Georgia, serif; }
-.itinerary { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 13px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.itinerary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; padding: 13px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .itinerary-label, .metric-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10.35px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .itinerary strong { display: block; color: var(--navy); font-size: 12.65px; font-weight: 600; }
 .itinerary small { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
@@ -147,7 +147,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .itinerary-days li { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; }
 .itinerary-days li span { color: var(--muted); }
 .itinerary-days strong { color: var(--navy); font-size: 11.5px; font-weight: 600; text-align: right; }
-.cabin-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 0 0; }
+.cabin-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px 0 0; }
 .cabin-details strong { display: block; overflow-wrap: anywhere; color: var(--navy); font-size: 12.65px; font-weight: 600; }
 .card-metrics { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 10px; padding-top: 16px; }
 .metric-value { color: var(--navy); font-size: 16.1px; font-weight: 700; }
@@ -262,6 +262,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .card-body { padding: 0 16px 16px; }
   .card-foot { padding-right: 16px; padding-left: 16px; }
   .card-destination { font-size: 24.15px; }
+  .itinerary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .itinerary-days { grid-template-columns: 1fr; }
   .cabin-details { grid-template-columns: 1fr 1fr; }
   .card-metrics { grid-template-columns: 1fr 1fr; row-gap: 16px; }
