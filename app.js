@@ -285,6 +285,18 @@ function renderItineraryFields(values = getItineraryValues()) {
   const nights = Number(elements.editForm.elements.namedItem("nights").value);
   const count = Number.isSafeInteger(nights) && nights > 0 ? nights : 0;
   elements.itineraryFields.replaceChildren();
+  if (!count) return;
+
+  const departureDay = document.createElement("div");
+  departureDay.className = "itinerary-entry itinerary-embarkation";
+  const departureLabel = document.createElement("span");
+  departureLabel.textContent = `Day 1${isValidDate(elements.editForm.elements.namedItem("departure_date").value)
+    ? ` · ${formatDate(elements.editForm.elements.namedItem("departure_date").value)}`
+    : ""}`;
+  const departureDestination = document.createElement("strong");
+  departureDestination.textContent = elements.editForm.elements.namedItem("departure_port").value.trim() || "Departure port";
+  departureDay.append(departureLabel, departureDestination);
+  elements.itineraryFields.append(departureDay);
 
   for (let index = 0; index < count; index += 1) {
     const label = document.createElement("label");
@@ -294,7 +306,7 @@ function renderItineraryFields(values = getItineraryValues()) {
     const select = document.createElement("select");
     select.className = "text-input";
     select.name = "itinerary";
-    select.setAttribute("aria-label", `Day ${index + 1} destination`);
+    select.setAttribute("aria-label", `Day ${index + 2} destination`);
     const isFinalDay = index === count - 1;
     setDestinationOptions(
       select,
@@ -331,7 +343,7 @@ function getItineraryDayLabel(index) {
 }
 
 function formatItineraryDayLabel(departureDate, returnDate, nights, index) {
-  const day = `Day ${index + 1}`;
+  const day = `Day ${index + 2}`;
   let date = index === nights - 1 && isValidDate(returnDate) ? returnDate : "";
   if (!date && isValidDate(departureDate)) {
     const dateValue = new Date(`${departureDate}T12:00:00Z`);
@@ -451,12 +463,15 @@ function createCalendarCruise(cruise) {
       ? cruise.departure_port
       : cruise.itinerary[dayIndex - 1] ?? cruise.arrival_port;
     const item = document.createElement("li");
+    const day = document.createElement("span");
+    day.className = "calendar-day-number";
+    day.textContent = `Day ${dayIndex + 1}`;
     const time = document.createElement("time");
     time.dateTime = dateValue;
     time.textContent = formatDate(dateValue);
     const stop = document.createElement("span");
     stop.textContent = destination;
-    item.append(time, stop);
+    item.append(day, time, stop);
     days.append(item);
     date.setUTCDate(date.getUTCDate() + 1);
   }
@@ -542,6 +557,13 @@ function createCruiseCard(cruise) {
   putText(".cabin-location", cruise.cabin_location || "Not recorded");
   putText(".cabin-position", cruise.cabin_position || "Not recorded");
   const itinerary = card.querySelector(".itinerary-days");
+  const departureItem = document.createElement("li");
+  const departureDay = document.createElement("span");
+  departureDay.textContent = `Day 1 · ${formatDate(cruise.departure_date)}`;
+  const departureStop = document.createElement("strong");
+  departureStop.textContent = cruise.departure_port;
+  departureItem.append(departureDay, departureStop);
+  itinerary.append(departureItem);
   cruise.itinerary.forEach((destination, index) => {
     const item = document.createElement("li");
     const day = document.createElement("span");
@@ -673,6 +695,7 @@ function createCruisePdf(cruise) {
     ...(cruise.map_url ? [`Cruise map: ${cruise.map_url}`] : []),
     "",
     "Itinerary:",
+    `Day 1 · ${formatDate(cruise.departure_date)}: ${cruise.departure_port}`,
     ...cruise.itinerary.map((stop, index) =>
       `${formatItineraryDayLabel(cruise.departure_date, cruise.return_date, cruise.nights, index)}: ${stop}`
     ),
@@ -839,6 +862,7 @@ elements.editForm.elements.namedItem("departure_date").addEventListener("change"
   renderItineraryFields();
 });
 elements.editForm.elements.namedItem("return_date").addEventListener("change", () => renderItineraryFields());
+elements.editForm.elements.namedItem("departure_port").addEventListener("input", () => renderItineraryFields());
 elements.editForm.elements.namedItem("arrival_port").addEventListener("input", () => renderItineraryFields());
 document.querySelector("#cancel-edit-button").addEventListener("click", () => elements.editDialog.close());
 document.querySelector("#close-edit-button").addEventListener("click", () => elements.editDialog.close());

@@ -12,7 +12,7 @@ Choose **Add a cruise** and enter the voyage details. New cruises default to Sou
 
 Choose one of the four Cunard ships from the ship selector. Saved voyage cards show the matching ship image; the ship name remains available as descriptive alt text and in the editor. Select the stateroom category from Q6 Queens Suite, Q5 Queens Suite, Q4 Penthouse, or Q3 Penthouse.
 
-Enter one itinerary stop per night. Day 1 is the day after departure; the final day is automatically set to the arrival port. Each day starts as **Day at Sea**; choose a saved destination or add a new one. In **Settings**, destinations can be added, renamed, or removed. Saved destinations are alphabetized and included in JSON backups. Removing a destination does not alter existing cruise records.
+Day 1 is embarkation: it uses the departure date and departure port. Enter one itinerary stop per night starting on Day 2; the final day is the cruise duration plus one, and is automatically set to the return date and arrival port. Each day starts as **Day at Sea**; choose a saved destination or add a new one. In **Settings**, destinations can be added, renamed, or removed. Saved destinations are alphabetized and included in JSON backups. Removing a destination does not alter existing cruise records.
 
 ## Deploy to GitHub Pages
 
