@@ -261,6 +261,40 @@ function getDaysToGo(departureDate) {
   return Math.round((departureUtc - todayUtc) / 86_400_000);
 }
 
+function formatCruiseStatus(status) {
+  return status === "upcoming" ? "Booked" : status[0].toUpperCase() + status.slice(1);
+}
+
+function getCruiseHistoryStats() {
+  const eligibleCruises = cruises
+    .filter((cruise) => cruise.status !== "potential")
+    .sort((a, b) =>
+      a.departure_date.localeCompare(b.departure_date) ||
+      a.date_added.localeCompare(b.date_added) ||
+      a.id.localeCompare(b.id)
+    );
+  const stats = new Map();
+  let totalNights = 0;
+  let totalCost = 0;
+
+  eligibleCruises.forEach((cruise, index) => {
+    totalNights += cruise.nights;
+    totalCost += cruise.total_room_cost;
+    stats.set(cruise.id, {
+      cruiseNumber: index + 1,
+      totalNights,
+      averageCostPerNight: totalCost / totalNights
+    });
+  });
+  return stats;
+}
+
+function formatOrdinal(value) {
+  const remainder = value % 100;
+  const suffix = remainder >= 11 && remainder <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[value % 10] ?? "th");
+  return `${value}${suffix}`;
+}
+
 function getBalanceDueDate(departureDate) {
   const date = new Date(`${departureDate}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() - 120);
@@ -390,7 +424,10 @@ function renderCruises() {
 
   elements.count.textContent = String(cruises.length);
   elements.printButton.disabled = filtered.length === 0;
-  elements.list.replaceChildren(...filtered.map(createCruiseCard));
+  const cruiseHistoryStats = getCruiseHistoryStats();
+  elements.list.replaceChildren(...filtered.map((cruise) =>
+    createCruiseCard(cruise, cruiseHistoryStats.get(cruise.id))
+  ));
   renderCruiseCalendar();
   renderSettingsDestinations();
   elements.empty.hidden = cruises.length > 0;
@@ -435,7 +472,7 @@ function createCalendarCruise(cruise) {
 
   const details = document.createElement("dl");
   details.className = "calendar-details";
-  const status = cruise.status[0].toUpperCase() + cruise.status.slice(1);
+  const status = formatCruiseStatus(cruise.status);
   for (const [labelText, valueText] of [
     ["Status", status],
     ["Cabin number", cruise.cabin_number || "Not recorded"],
@@ -480,7 +517,7 @@ function createCalendarCruise(cruise) {
   return section;
 }
 
-function createCruiseCard(cruise) {
+function createCruiseCard(cruise, historyStats) {
   const card = document.createElement("article");
   card.className = "cruise-card";
   card.innerHTML = `
@@ -524,6 +561,9 @@ function createCruiseCard(cruise) {
         <div><span class="metric-label">Remaining balance</span><span class="metric-value remaining-balance"></span></div>
         <div><span class="metric-label">Balance due</span><span class="metric-value balance-due-date"></span></div>
         <div class="metric-highlight"><span class="metric-label">Per night · suite</span><span class="metric-value nightly-total"></span></div>
+        <div class="history-metric" hidden><span class="metric-label">Cruise number</span><span class="metric-value history-cruise-number"></span></div>
+        <div class="history-metric" hidden><span class="metric-label">Nights onboard</span><span class="metric-value history-nights"></span></div>
+        <div class="history-metric" hidden><span class="metric-label">Average cost per night</span><span class="metric-value history-average"></span></div>
       </div>
       <p class="promo-notes" hidden></p>
     </div>
@@ -551,7 +591,7 @@ function createCruiseCard(cruise) {
     putText(".days-to-go", formatDaysToGo(cruise.days_to_go));
     daysToGoField.hidden = false;
   }
-  putText(".cruise-status", cruise.status[0].toUpperCase() + cruise.status.slice(1));
+  putText(".cruise-status", formatCruiseStatus(cruise.status));
   putText(".cabin-number", cruise.cabin_number || "Not recorded");
   putText(".stateroom-category", cruise.stateroom_category || "Not recorded");
   putText(".cabin-location", cruise.cabin_location || "Not recorded");
@@ -583,6 +623,13 @@ function createCruiseCard(cruise) {
   putText(".remaining-balance", cruise.remaining_balance === "" ? "Not recorded" : formatMoney(cruise.remaining_balance, cruise.currency));
   putText(".balance-due-date", formatDate(cruise.balance_due_date));
   putText(".nightly-total", formatMoney(cruise.cost_per_night_total, cruise.currency));
+  if (historyStats) {
+    const historyMetrics = card.querySelectorAll(".history-metric");
+    historyMetrics.forEach((metric) => { metric.hidden = false; });
+    putText(".history-cruise-number", formatOrdinal(historyStats.cruiseNumber));
+    putText(".history-nights", `${historyStats.totalNights} ${historyStats.totalNights === 1 ? "night" : "nights"}`);
+    putText(".history-average", formatMoney(historyStats.averageCostPerNight, cruise.currency));
+  }
   putText(".added-date", `Added ${formatDate(cruise.date_added.slice(0, 10))}`);
 
   const promo = card.querySelector(".promo-notes");
@@ -683,7 +730,7 @@ function createCruisePdf(cruise) {
     "CUNARD QUEENS GRILL - CRUISE DETAILS",
     "",
     `${cruise.ship} · ${cruise.destination}`,
-    `Cruise ${cruise.cruise_number} · ${cruise.status}`,
+    `Cruise ${cruise.cruise_number} · ${formatCruiseStatus(cruise.status)}`,
     `${formatDate(cruise.departure_date)} – ${formatDate(cruise.return_date)} · ${cruise.nights} nights`,
     `Departure: ${cruise.departure_port} · Return: ${cruise.arrival_port}`,
     ...(cruise.status === "upcoming" ? [`Days to Go: ${formatDaysToGo(cruise.days_to_go)}`] : []),

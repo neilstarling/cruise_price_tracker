@@ -8,7 +8,7 @@ Serve this folder over `localhost` (for example, `python -m http.server 8000`) a
 
 ## Add and manage cruises
 
-Choose **Add a cruise** and enter the voyage details. New cruises default to Southampton for both departure and arrival ports and to **Upcoming** status. Mark each voyage as **Completed**, **Upcoming**, or **Potential**, then filter the collection by status (the list opens filtered to Upcoming). Record a deposit paid in GBP; the remaining balance is calculated as the total stateroom cost (two guests) minus the deposit. The balance due date is calculated as 120 days before departure. Days to Go is recalculated from today's date for upcoming cruises. A CruiseGlobe map URL is optional.
+Choose **Add a cruise** and enter the voyage details. New cruises default to Southampton for both departure and arrival ports and to **Booked** status. Mark each voyage as **Completed**, **Booked**, or **Potential**, then filter the collection by status (the list opens filtered to Booked). Record a deposit paid in GBP; the remaining balance is calculated as the total stateroom cost (two guests) minus the deposit. The balance due date is calculated as 120 days before departure. Days to Go is recalculated from today's date for booked cruises. Completed and booked cruise cards show a chronological cruise number, cumulative nights onboard, and cumulative average suite cost per night; potential cruises are excluded. A CruiseGlobe map URL is optional.
 
 Choose one of the four Cunard ships from the ship selector. Saved voyage cards show the matching ship image; the ship name remains available as descriptive alt text and in the editor. Select the stateroom category from Q6 Queens Suite, Q5 Queens Suite, Q4 Penthouse, or Q3 Penthouse.
 
@@ -26,7 +26,7 @@ Use **Export JSON** to download `cunard-cruises-backup.json`. **Import JSON** ac
 
 Use **Print voyages** to print or save a paper/PDF copy of the currently filtered and sorted cruise list. Each cruise also has a **Save as PDF** action to download a PDF summary. The **Map** action opens the saved CruiseGlobe URL; add the per-cruise URL in the cruise editor if one has not been saved yet.
 
-The **Calendar** tab lists every saved cruise across all years, with status, cabin details, stateroom category, upcoming Days to Go, and the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
+The **Calendar** tab lists every saved cruise across all years, with status, cabin details, stateroom category, booked Days to Go, and the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
 
 The **Help** tab provides a quick guide to cruise entry, statuses and payments, stateroom categories, itineraries, calendar, maps, PDF downloads, and backups.
 
