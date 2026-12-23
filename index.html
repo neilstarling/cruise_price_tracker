@@ -8,7 +8,9 @@
     <title>Cunard Queens Grill Tracker</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="manifest" href="./manifest.json">
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="./styles.css">
+    <script src="./vendor/leaflet/leaflet.js" defer></script>
     <script type="module" src="./app.js"></script>
   </head>
   <body>
@@ -49,6 +51,7 @@
         <nav class="tabs" aria-label="Collection pages">
           <button class="tab-button is-active" id="cruises-tab" type="button" aria-selected="true">Cruises</button>
           <button class="tab-button" id="calendar-tab" type="button" aria-selected="false">Calendar</button>
+          <button class="tab-button" id="map-tab" type="button" aria-selected="false">Map</button>
           <button class="tab-button" id="settings-tab" type="button" aria-selected="false">Settings</button>
           <button class="tab-button" id="help-tab" type="button" aria-selected="false">Help</button>
         </nav>
@@ -116,6 +119,44 @@
             <p>Add a cruise to see its dates and daily destinations here.</p>
           </div>
         </section>
+        <section id="map-panel" class="map-panel" aria-labelledby="map-title" hidden>
+          <div class="collection-heading map-heading">
+            <div>
+              <p class="eyebrow">YOUR VOYAGES, CHARTED</p>
+              <h2 id="map-title">Cruise destinations</h2>
+            </div>
+            <div class="filters map-filters">
+              <label>
+                <span>Status</span>
+                <select id="map-status-filter">
+                  <option value="all">All</option>
+                  <option value="completed">Completed</option>
+                  <option value="upcoming" selected>Booked</option>
+                  <option value="potential">Potential</option>
+                </select>
+              </label>
+              <label>
+                <span>Ship</span>
+                <select id="map-ship-filter">
+                  <option value="all">All ships</option>
+                  <option>Queen Mary 2</option>
+                  <option>Queen Victoria</option>
+                  <option>Queen Elizabeth</option>
+                  <option>Queen Anne</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="map-legend" aria-label="Route status legend">
+            <span><i class="map-legend-dot map-legend-completed"></i>Completed</span>
+            <span><i class="map-legend-dot map-legend-upcoming"></i>Booked</span>
+            <span><i class="map-legend-dot map-legend-potential"></i>Potential</span>
+          </div>
+          <div id="cruise-map" class="cruise-map" role="region" aria-label="Map of saved cruise destinations"></div>
+          <p id="map-basemap-status" class="map-basemap-status" role="status" aria-live="polite" hidden></p>
+          <p id="map-unknown-ports" class="map-unknown-ports" hidden></p>
+          <p class="map-attribution-note">Online map tiles by OpenStreetMap contributors. Offline country outlines from Natural Earth 1:110m.</p>
+        </section>
         <section id="settings-panel" class="settings-panel" aria-labelledby="settings-title" hidden>
           <div class="collection-heading">
             <div>
@@ -123,7 +164,7 @@
               <h2 id="settings-title">Destinations</h2>
             </div>
           </div>
-          <p class="settings-description">Manage the destinations available in cruise itineraries. Existing saved itineraries are preserved if a destination is removed.</p>
+          <p class="settings-description">Manage itinerary destinations and add optional coordinates for ports not in the built-in map lookup. Existing saved itineraries are preserved if a destination is removed.</p>
           <form id="settings-destination-form" class="settings-add-form">
             <label class="sr-only" for="settings-new-destination">New destination name</label>
             <input id="settings-new-destination" class="text-input" autocomplete="off" placeholder="Add a destination" required>
@@ -157,7 +198,7 @@
             </article>
             <article class="help-card">
               <h3>Maps and PDF</h3>
-              <p>Save a CruiseGlobe URL in a cruise’s editor; its Map button opens that link. Use Save as PDF to download a cruise summary.</p>
+              <p>The Map tab plots saved routes with status and ship filters. Add coordinates to an unrecognized destination in Settings. The map uses online tiles when available and bundled country outlines offline. A cruise’s Map button opens its saved CruiseGlobe URL; use Save as PDF to download a cruise summary.</p>
             </article>
             <article class="help-card">
               <h3>Back up your collection</h3>
@@ -285,6 +326,11 @@
         <input id="destination-edit-original" type="hidden">
         <label class="field-label" for="destination-edit-name">Destination name</label>
         <input id="destination-edit-name" class="text-input" autocomplete="off" required>
+        <div class="destination-coordinate-fields">
+          <label><span>Latitude (optional)</span><input id="destination-edit-lat" class="text-input" type="number" min="-90" max="90" step="any"></label>
+          <label><span>Longitude (optional)</span><input id="destination-edit-lon" class="text-input" type="number" min="-180" max="180" step="any"></label>
+        </div>
+        <p class="field-help">Add coordinates to map a destination not in the built-in port list. Leave both blank to remove custom coordinates.</p>
         <p id="destination-edit-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button class="button button-outline" id="cancel-destination-edit-button" type="button">Cancel</button>

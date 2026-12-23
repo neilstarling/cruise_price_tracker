@@ -101,7 +101,7 @@ h1 span { color: var(--gold-light); }
 .hero-caption { position: absolute; bottom: 17%; color: var(--gold-light); font-size: 10.35px; line-height: 1.7; letter-spacing: .2em; text-align: center; }
 
 .collection { position: relative; min-height: 370px; padding: 57px clamp(22px, 7.8vw, 120px) 76px; }
-.tabs { display: flex; gap: 20px; margin-bottom: 30px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px; border-bottom: 1px solid var(--line); }
 .tab-button { position: relative; border: 0; padding: 0 2px 12px; color: var(--muted); background: transparent; font-size: 13.8px; font-weight: 700; }
 .tab-button.is-active { color: var(--navy); }
 .tab-button.is-active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--gold); content: ""; }
@@ -163,6 +163,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .empty-state[hidden] { display: none; }
 .settings-panel[hidden], #cruises-panel[hidden] { display: none; }
 .calendar-panel[hidden] { display: none; }
+.map-panel[hidden] { display: none; }
 .help-panel[hidden] { display: none; }
 .calendar-heading { margin-bottom: 12px; }
 .calendar-heading h2 { margin: 0; }
@@ -197,6 +198,33 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .help-card { min-width: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
 .help-card h3 { margin: 0 0 8px; color: var(--navy); font: 500 20.7px/1.3 "Playfair Display", Georgia, serif; }
 .help-card p { margin: 0; color: #5f6872; font-size: 13.8px; line-height: 1.7; }
+.map-heading { align-items: center; }
+.map-heading h2 { margin: 0; }
+.map-filters { align-items: end; }
+.map-filters label select { min-width: 185px; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 12px; color: var(--navy); font-size: 11.5px; font-weight: 600; }
+.map-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.map-legend-dot { width: 10px; height: 10px; border: 1px solid white; border-radius: 50%; box-shadow: 0 0 0 1px rgba(16,35,63,.18); }
+.map-legend-completed { background: #52745f; }
+.map-legend-upcoming { background: var(--gold); }
+.map-legend-potential { background: #627f9f; }
+.cruise-map { z-index: 0; width: 100%; height: min(68vh, 700px); min-height: 390px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: #e9edf0; }
+.cruise-map.leaflet-container { font-family: system-ui, sans-serif; }
+.map-marker { display: block; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 5px rgba(16,35,63,.5); }
+.map-marker-completed { background: #52745f; }
+.map-marker-upcoming { background: var(--gold); }
+.map-marker-potential { background: #627f9f; }
+.map-basemap-status, .map-unknown-ports, .map-attribution-note { margin: 9px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+.map-unknown-ports { padding: 10px 12px; border-left: 2px solid var(--gold-light); background: rgba(255,254,250,.7); overflow-wrap: anywhere; }
+.map-popup h3 { margin: 0 0 8px; color: var(--navy); font: 500 18px/1.2 "Playfair Display", Georgia, serif; }
+.map-popup > p { margin: -4px 0 8px; color: var(--muted); font-size: 10px; }
+.map-popup ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.map-popup li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.map-popup li strong { color: var(--navy); font-size: 11px; }
+.map-popup li span, .map-popup li a { color: #5f6872; font-size: 10px; line-height: 1.4; }
+.map-popup li a { color: #795c2d; font-weight: 700; }
+.destination-coordinate-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+.destination-coordinate-fields label > span { display: block; margin-bottom: 7px; color: var(--navy); font-size: 11px; font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .site-footer { display: flex; justify-content: space-between; gap: 20px; padding: 17px clamp(22px, 7.8vw, 120px); border-top: 1px solid var(--line); color: #838991; background: var(--paper); font-size: 11.5px; }
 
@@ -280,6 +308,11 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .help-grid { grid-template-columns: 1fr; }
   .settings-destination-row { align-items: flex-start; }
   .destination-actions { flex-shrink: 0; }
+  .map-heading { align-items: stretch; }
+  .map-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .map-filters label select { width: 100%; min-width: 0; }
+  .cruise-map { height: 58vh; min-height: 330px; }
+  .destination-coordinate-fields { grid-template-columns: 1fr; }
   .calendar-cruise-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
   .calendar-details { grid-template-columns: 1fr 1fr; }
   .calendar-days { grid-template-columns: 1fr 1fr; }
@@ -294,6 +327,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   body { min-width: 0; color: #111; background: white; }
   .site-header { height: auto; padding: 0 0 14px; border-bottom: 1px solid #999; }
   .header-actions, .hero, .filters, .status-message, .card-actions, .empty-state, .site-footer { display: none !important; }
+  .map-panel { display: none !important; }
   .collection { min-height: 0; padding: 22px 0 0; }
   .collection-heading { margin-bottom: 16px; }
   .collection-heading h2 { color: #111; }

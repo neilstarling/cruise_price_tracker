@@ -1,7 +1,10 @@
-const CACHE_NAME = "cunard-queens-grill-v10";
+const CACHE_NAME = "cunard-queens-grill-v14";
 const APP_ASSETS = [
   "./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg",
-  "./queen_mary_2.jpg", "./queen_victoria.jpg", "./queen_elizabeth.jpg", "./queen_anne.jpg"
+  "./queen_mary_2.jpg", "./queen_victoria.jpg", "./queen_elizabeth.jpg", "./queen_anne.jpg",
+  "./js/map.js", "./js/ports.js", "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
+  "./vendor/leaflet/images/marker-icon.png", "./vendor/leaflet/images/marker-icon-2x.png",
+  "./vendor/leaflet/images/marker-shadow.png", "./data/countries-110m.geojson"
 ];
 
 self.addEventListener("install", (event) => {

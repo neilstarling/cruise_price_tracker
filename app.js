@@ -1,5 +1,8 @@
+import { createCruiseMap } from "./js/map.js";
+
 const STORAGE_KEY = "cunard-queens-grill-cruises";
 const DESTINATIONS_STORAGE_KEY = "cunard-queens-grill-destinations";
+const DESTINATION_COORDINATES_STORAGE_KEY = "cunard-queens-grill-destination-coordinates";
 const DAY_AT_SEA = "Day at Sea";
 const ADD_DESTINATION_VALUE = "__add_new_destination__";
 const SHIP_IMAGES = {
@@ -44,10 +47,17 @@ const elements = {
   sortOrder: document.querySelector("#sort-order"),
   cruisesTab: document.querySelector("#cruises-tab"),
   calendarTab: document.querySelector("#calendar-tab"),
+  mapTab: document.querySelector("#map-tab"),
   settingsTab: document.querySelector("#settings-tab"),
   helpTab: document.querySelector("#help-tab"),
   cruisesPanel: document.querySelector("#cruises-panel"),
   calendarPanel: document.querySelector("#calendar-panel"),
+  mapPanel: document.querySelector("#map-panel"),
+  mapStatusFilter: document.querySelector("#map-status-filter"),
+  mapShipFilter: document.querySelector("#map-ship-filter"),
+  mapContainer: document.querySelector("#cruise-map"),
+  mapBasemapStatus: document.querySelector("#map-basemap-status"),
+  mapUnknownPorts: document.querySelector("#map-unknown-ports"),
   calendarCruises: document.querySelector("#calendar-cruises"),
   calendarEmpty: document.querySelector("#calendar-empty"),
   calendarPrintButton: document.querySelector("#calendar-print-button"),
@@ -71,8 +81,17 @@ const elements = {
 };
 
 let cruises = loadCruises();
-let destinations = loadDestinations(cruises);
+let destinationCoordinates = loadDestinationCoordinates();
+let destinations = collectDestinations([
+  ...loadDestinations(cruises),
+  ...Object.keys(destinationCoordinates)
+], cruises);
 let pendingDestinationSelect = null;
+const cruiseMap = createCruiseMap({
+  container: elements.mapContainer,
+  statusMessage: elements.mapBasemapStatus,
+  notice: elements.mapUnknownPorts
+});
 
 try {
   localStorage.removeItem("cunard-gemini-api-key");
@@ -111,11 +130,44 @@ function loadDestinations(cruiseList) {
     if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
       throw new Error("Saved destinations are not a list of names.");
     }
-    return collectDestinations(parsed, []);
+    return collectDestinations(parsed, cruiseList);
   } catch (error) {
     queueMicrotask(() => showStatus(`Could not load saved destinations: ${error.message}`, "error"));
     return [];
   }
+}
+
+function loadDestinationCoordinates() {
+  try {
+    const saved = localStorage.getItem(DESTINATION_COORDINATES_STORAGE_KEY);
+    if (!saved) return {};
+    return normalizeDestinationCoordinates(JSON.parse(saved));
+  } catch (error) {
+    queueMicrotask(() => showStatus(`Could not load saved destination coordinates: ${error.message}`, "error"));
+    return {};
+  }
+}
+
+function normalizeDestinationCoordinates(source) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    throw new Error("Destination coordinates must be an object keyed by destination name.");
+  }
+  const normalized = Object.create(null);
+  for (const [name, value] of Object.entries(source)) {
+    const destination = name.trim();
+    if (!destination || !value || value.lat === null || value.lat === undefined ||
+      value.lon === null || value.lon === undefined || value.lat === "" || value.lon === "") {
+      throw new Error(`Coordinates for "${name}" must include a valid latitude and longitude.`);
+    }
+    const lat = Number(value.lat);
+    const lon = Number(value.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+      !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      throw new Error(`Coordinates for "${name}" must include a valid latitude and longitude.`);
+    }
+    normalized[destination] = { lat, lon };
+  }
+  return normalized;
 }
 
 function collectDestinations(savedDestinations, cruiseList) {
@@ -132,12 +184,22 @@ function collectDestinations(savedDestinations, cruiseList) {
   return [...unique.values()].sort((a, b) => a.localeCompare(b));
 }
 
-function saveCruises(nextCruises, importedDestinations = []) {
+function saveCruises(nextCruises, importedDestinations = [], importedCoordinates = {}) {
   try {
-    const nextDestinations = collectDestinations([...destinations, ...importedDestinations], []);
+    const nextCoordinates = normalizeDestinationCoordinates({
+      ...destinationCoordinates,
+      ...importedCoordinates
+    });
+    const nextDestinations = collectDestinations([
+      ...destinations,
+      ...importedDestinations,
+      ...Object.keys(nextCoordinates)
+    ], nextCruises);
     localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(nextDestinations));
+    localStorage.setItem(DESTINATION_COORDINATES_STORAGE_KEY, JSON.stringify(nextCoordinates));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCruises));
     destinations = nextDestinations;
+    destinationCoordinates = nextCoordinates;
     cruises = nextCruises;
     renderCruises();
     return true;
@@ -408,11 +470,23 @@ function setDestinationOptions(select, selectedValue) {
   select.dataset.previousValue = select.value;
 }
 
-function renderCruises() {
-  const filtered = cruises.filter((cruise) =>
+function getFilteredCruises() {
+  return cruises.filter((cruise) =>
     (elements.shipFilter.value === "all" || cruise.ship === elements.shipFilter.value) &&
     (elements.statusFilter.value === "all" || cruise.status === elements.statusFilter.value)
   );
+}
+
+function renderCruiseMap() {
+  if (elements.mapPanel.hidden) return;
+  cruiseMap.render(getFilteredCruises(), destinationCoordinates).catch((error) => {
+    console.error("Could not render the cruise map:", error);
+    showStatus(`Could not render the cruise map: ${error.message}`, "error");
+  });
+}
+
+function renderCruises() {
+  const filtered = getFilteredCruises();
   const sorters = {
     nightly: (a, b) => a.cost_per_night_total - b.cost_per_night_total,
     total: (a, b) => a.total_room_cost - b.total_room_cost,
@@ -430,6 +504,9 @@ function renderCruises() {
   ));
   renderCruiseCalendar();
   renderSettingsDestinations();
+  elements.mapStatusFilter.value = elements.statusFilter.value;
+  elements.mapShipFilter.value = elements.shipFilter.value;
+  renderCruiseMap();
   elements.empty.hidden = cruises.length > 0;
   elements.list.hidden = filtered.length === 0;
   if (cruises.length > 0 && filtered.length === 0) {
@@ -683,7 +760,10 @@ function renderSettingsDestinations() {
     const row = document.createElement("div");
     row.className = "settings-destination-row";
     const name = document.createElement("span");
-    name.textContent = destination;
+    const coordinates = destinationCoordinates[destination];
+    name.textContent = coordinates
+      ? `${destination} · ${coordinates.lat}, ${coordinates.lon}`
+      : destination;
     const actions = document.createElement("div");
     actions.className = "destination-actions";
     const edit = document.createElement("button");
@@ -697,7 +777,9 @@ function renderSettingsDestinations() {
     remove.textContent = "Delete";
     remove.addEventListener("click", () => {
       if (!window.confirm(`Remove "${destination}" from your saved destinations? Existing itineraries will be preserved.`)) return;
-      saveDestinations(destinations.filter((item) => item !== destination));
+      const nextCoordinates = Object.assign(Object.create(null), destinationCoordinates);
+      delete nextCoordinates[destination];
+      saveDestinations(destinations.filter((item) => item !== destination), nextCoordinates);
     });
     actions.append(edit, remove);
     row.append(name, actions);
@@ -705,12 +787,15 @@ function renderSettingsDestinations() {
   }
 }
 
-function saveDestinations(nextDestinations) {
+function saveDestinations(nextDestinations, nextCoordinates = destinationCoordinates) {
   const sorted = collectDestinations(nextDestinations, []);
   try {
     localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(sorted));
+    localStorage.setItem(DESTINATION_COORDINATES_STORAGE_KEY, JSON.stringify(nextCoordinates));
     destinations = sorted;
+    destinationCoordinates = nextCoordinates;
     renderSettingsDestinations();
+    renderCruiseMap();
     return true;
   } catch (error) {
     showStatus(`Could not save your destination list: ${error.message}`, "error");
@@ -721,6 +806,8 @@ function saveDestinations(nextDestinations) {
 function openDestinationEditor(destination) {
   document.querySelector("#destination-edit-original").value = destination;
   document.querySelector("#destination-edit-name").value = destination;
+  document.querySelector("#destination-edit-lat").value = destinationCoordinates[destination]?.lat ?? "";
+  document.querySelector("#destination-edit-lon").value = destinationCoordinates[destination]?.lon ?? "";
   document.querySelector("#destination-edit-error").hidden = true;
   document.querySelector("#destination-edit-dialog").showModal();
 }
@@ -847,8 +934,19 @@ function updateRemainingBalance() {
 elements.manualAddButton.addEventListener("click", () => openEditor(null));
 elements.emptyManualButton.addEventListener("click", () => openEditor(null));
 elements.shipFilter.addEventListener("change", renderCruises);
-elements.statusFilter.addEventListener("change", renderCruises);
+elements.statusFilter.addEventListener("change", () => {
+  elements.mapStatusFilter.value = elements.statusFilter.value;
+  renderCruises();
+});
 elements.sortOrder.addEventListener("change", renderCruises);
+elements.mapStatusFilter.addEventListener("change", () => {
+  elements.statusFilter.value = elements.mapStatusFilter.value;
+  renderCruises();
+});
+elements.mapShipFilter.addEventListener("change", () => {
+  elements.shipFilter.value = elements.mapShipFilter.value;
+  renderCruises();
+});
 elements.printButton.addEventListener("click", () => window.print());
 elements.calendarPrintButton.addEventListener("click", () => window.print());
 
@@ -856,6 +954,7 @@ function activateCollectionTab(activeTab) {
   const tabsAndPanels = [
     [elements.cruisesTab, elements.cruisesPanel],
     [elements.calendarTab, elements.calendarPanel],
+    [elements.mapTab, elements.mapPanel],
     [elements.settingsTab, elements.settingsPanel],
     [elements.helpTab, elements.helpPanel]
   ];
@@ -866,10 +965,19 @@ function activateCollectionTab(activeTab) {
     tab.setAttribute("aria-selected", String(isActive));
   }
   document.body.dataset.activePanel = activeTab.id.replace("-tab", "");
+  if (activeTab === elements.mapTab) {
+    elements.mapStatusFilter.value = elements.statusFilter.value;
+    elements.mapShipFilter.value = elements.shipFilter.value;
+    cruiseMap.invalidateSize(getFilteredCruises(), destinationCoordinates).catch((error) => {
+      console.error("Could not initialize the cruise map:", error);
+      showStatus(`Could not initialize the cruise map: ${error.message}`, "error");
+    });
+  }
 }
 
 elements.cruisesTab.addEventListener("click", () => activateCollectionTab(elements.cruisesTab));
 elements.calendarTab.addEventListener("click", () => activateCollectionTab(elements.calendarTab));
+elements.mapTab.addEventListener("click", () => activateCollectionTab(elements.mapTab));
 elements.settingsTab.addEventListener("click", () => {
   activateCollectionTab(elements.settingsTab);
   renderSettingsDestinations();
@@ -964,8 +1072,25 @@ destinationEditForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const original = document.querySelector("#destination-edit-original").value;
   const name = document.querySelector("#destination-edit-name").value.trim();
+  const latitude = document.querySelector("#destination-edit-lat").value.trim();
+  const longitude = document.querySelector("#destination-edit-lon").value.trim();
   const error = document.querySelector("#destination-edit-error");
   error.hidden = true;
+  if ((latitude === "") !== (longitude === "")) {
+    error.textContent = "Enter both latitude and longitude, or leave both blank.";
+    error.hidden = false;
+    return;
+  }
+  let coordinates;
+  if (latitude !== "") {
+    try {
+      coordinates = normalizeDestinationCoordinates({ [name]: { lat: latitude, lon: longitude } })[name];
+    } catch (coordinateError) {
+      error.textContent = coordinateError.message;
+      error.hidden = false;
+      return;
+    }
+  }
   if (destinations.some((item) => item !== original && item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
     error.textContent = "That destination already exists.";
     error.hidden = false;
@@ -979,15 +1104,21 @@ destinationEditForm.addEventListener("submit", (event) => {
     arrival_port: cruise.arrival_port === original ? name : cruise.arrival_port,
     itinerary: cruise.itinerary.map((stop) => stop === original ? name : stop)
   }));
+  const nextCoordinates = Object.assign(Object.create(null), destinationCoordinates);
+  delete nextCoordinates[original];
+  if (coordinates) nextCoordinates[name] = coordinates;
   try {
     localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(collectDestinations(nextDestinations, [])));
+    localStorage.setItem(DESTINATION_COORDINATES_STORAGE_KEY, JSON.stringify(nextCoordinates));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCruises));
     destinations = collectDestinations(nextDestinations, []);
+    destinationCoordinates = nextCoordinates;
     cruises = nextCruises;
-    document.body.dataset.activePanel = "cruises";
     renderCruises();
     closeDestinationEdit();
-    showStatus(`"${original}" was renamed to "${name}" in saved cruises and itineraries.`, "success");
+    showStatus(original === name
+      ? `Coordinates updated for "${name}".`
+      : `"${original}" was renamed to "${name}" in saved cruises and itineraries.`, "success");
   } catch (saveError) {
     error.textContent = `Could not save this destination: ${saveError.message}`;
     error.hidden = false;
@@ -1001,6 +1132,7 @@ document.querySelector("#export-button").addEventListener("click", () => {
     version: 1,
     exported_at: new Date().toISOString(),
     destinations,
+    destination_coordinates: destinationCoordinates,
     cruises
   }, null, 2);
   const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
@@ -1031,11 +1163,18 @@ elements.importForm.addEventListener("submit", async (event) => {
       (!Array.isArray(parsed.destinations) || parsed.destinations.some((item) => typeof item !== "string"))) {
       throw new Error("The JSON destinations field must be a list of names.");
     }
+    const importedCoordinates = parsed.destination_coordinates === undefined
+      ? {}
+      : normalizeDestinationCoordinates(parsed.destination_coordinates);
     const imported = entries.map((entry) => normalizeCruise(entry));
     if (!imported.length) throw new Error("No cruises were found in this file.");
     const mode = new FormData(elements.importForm).get("import-mode");
     const next = mode === "replace" ? imported : mergeCruises(cruises, imported);
-    if (!saveCruises(next, Array.isArray(parsed.destinations) ? parsed.destinations : [])) return;
+    if (!saveCruises(
+      next,
+      Array.isArray(parsed.destinations) ? parsed.destinations : [],
+      importedCoordinates
+    )) return;
     elements.importDialog.close();
     showStatus(`${imported.length} cruise${imported.length === 1 ? "" : "s"} imported (${mode === "replace" ? "replaced" : "merged"}).`, "success");
   } catch (error) {

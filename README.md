@@ -30,4 +30,12 @@ The **Calendar** tab lists every saved cruise across all years, with status, cab
 
 The **Help** tab provides a quick guide to cruise entry, statuses and payments, stateroom categories, itineraries, calendar, maps, PDF downloads, and backups.
 
+## Map and offline use
+
+The **Map** tab plots departure, itinerary, and arrival ports for cruises matching the status and ship filters. Common Cunard ports are included in `js/ports.js`. For custom ports, open **Settings → Destinations → Edit** and add both latitude and longitude. Coordinates and destinations stay in browser storage and are included in JSON exports; older backups without coordinates continue to import.
+
+Leaflet 1.9.4 is vendored in `vendor/leaflet/` (MIT license included), and the bundled Natural Earth 1:110m country outlines at `data/countries-110m.geojson` provide the offline basemap. The map uses OpenStreetMap tiles online with attribution; if offline or tiles fail, it switches to the bundled country map. The app shell, Leaflet, map code, and GeoJSON are precached by the service worker. Open the updated app once while online before testing offline.
+
+To test offline, open the Map tab once while online, then use browser DevTools **Network → Offline** and reload the app. Map routes and country outlines are local; online street-map tiles will not be available offline.
+
 The app stores cruise data in this browser's `localStorage`; it is not automatically synchronized to GitHub. Review exported files before committing them, especially if they contain personal information.
