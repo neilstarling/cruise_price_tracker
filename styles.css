@@ -130,6 +130,17 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .balance-due-message { min-width: 0; margin: 0; font-size: 12.65px; font-weight: 600; line-height: 1.55; }
 .balance-due-actions { display: flex; flex-shrink: 0; gap: 6px; }
 .balance-due-actions .button { min-height: 34px; padding: 0 11px; font-size: 11.5px; white-space: nowrap; }
+.balance-payment-controls { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+.balance-payment-controls[hidden], .mark-balance-paid-button[hidden] { display: none; }
+.balance-paid-badge { display: inline-flex; align-items: center; min-height: 27px; border: 1px solid #cbd9cc; border-radius: 99px; padding: 3px 10px; color: #315d40; background: #f0f5ef; font-size: 10.35px; font-weight: 700; letter-spacing: .04em; }
+.balance-payment-undo { border: 0; padding: 4px 2px; color: var(--muted); background: transparent; font-size: 11.5px; text-decoration: underline; text-underline-offset: 2px; }
+.balance-payment-undo:hover { color: var(--navy); }
+.mark-balance-paid-button { min-height: 32px; margin-top: 13px; border: 1px solid #d7cfbc; border-radius: 3px; padding: 0 11px; color: var(--navy); background: #fbf8f0; font-size: 11.5px; font-weight: 700; }
+.mark-balance-paid-button:hover { border-color: var(--gold); background: #f5f0e4; }
+.balance-paid-fields { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 13px; }
+.balance-paid-toggle { display: flex; align-items: center; gap: 9px; min-height: 42px; color: var(--navy); font-size: 12.65px; font-weight: 600; }
+.balance-paid-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--gold); }
+.balance-paid-fields input:disabled { color: var(--muted); background: var(--cream); }
 .cruise-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 
 .cruise-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid #e9e4da; border-radius: 4px; background: var(--paper); box-shadow: 0 6px 24px rgba(16,35,63,.045); }
@@ -302,6 +313,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .print-button { grid-column: 1 / -1; justify-self: start; }
   .balance-due-strip { grid-template-columns: auto minmax(0, 1fr); gap: 9px 11px; margin-top: -8px; }
   .balance-due-actions { grid-column: 2; flex-wrap: wrap; }
+  .balance-paid-fields { grid-template-columns: 1fr; gap: 4px; }
   .card-top { padding: 18px 16px 13px; }
   .card-actions { max-width: 190px; }
   .card-body { padding: 0 16px 16px; }
