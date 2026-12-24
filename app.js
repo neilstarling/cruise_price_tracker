@@ -1,4 +1,9 @@
 import { createCruiseMap } from "./js/map.js";
+import {
+  computeImportDiff,
+  detectAndMigrateBackup,
+  validateCruiseRecord
+} from "./js/backupSchema.js";
 
 const STORAGE_KEY = "cunard-queens-grill-cruises";
 const DESTINATIONS_STORAGE_KEY = "cunard-queens-grill-destinations";
@@ -84,12 +89,22 @@ const elements = {
   importDialog: document.querySelector("#import-dialog"),
   importForm: document.querySelector("#import-form"),
   importFile: document.querySelector("#import-file"),
-  importError: document.querySelector("#import-error")
+  importError: document.querySelector("#import-error"),
+  importPreview: document.querySelector("#import-preview"),
+  importPreviewSummary: document.querySelector("#import-preview-summary"),
+  importInvalidSummary: document.querySelector("#import-invalid-summary"),
+  importInvalidDetails: document.querySelector("#import-invalid-details"),
+  importConflictWarning: document.querySelector("#import-conflict-warning"),
+  importConflictDetails: document.querySelector("#import-conflict-details"),
+  importReplaceSummary: document.querySelector("#import-replace-summary"),
+  importConfirmButton: document.querySelector("#confirm-import-button")
 };
 
 let cruises = loadCruises();
 let destinationCoordinates = loadDestinationCoordinates();
 let balanceDueCruise = null;
+let importPreviewSequence = 0;
+let pendingImport = null;
 let destinations = collectDestinations([
   ...loadDestinations(cruises),
   ...Object.keys(destinationCoordinates)
@@ -328,11 +343,13 @@ function normalizeCruise(source) {
     : Math.round((totalRoomCost - depositPaid) * 100) / 100;
   cruise.balance_due_date = getBalanceDueDate(cruise.departure_date);
   cruise.days_to_go = cruise.status === "upcoming" ? getDaysToGo(cruise.departure_date) : null;
+  const dateAdded = isValidTimestamp(source.date_added) ? source.date_added : new Date().toISOString();
   return {
     ...cruise,
     currency: "GBP",
     id: typeof source.id === "string" && source.id ? source.id : createId(),
-    date_added: isValidTimestamp(source.date_added) ? source.date_added : new Date().toISOString(),
+    date_added: dateAdded,
+    updatedAt: isValidTimestamp(source.updatedAt) ? source.updatedAt : dateAdded,
     total_room_cost: totalRoomCost,
     cost_per_night_total: totalRoomCost / cruise.nights,
     cost_per_night_pp: cruise.price_per_person / cruise.nights
@@ -969,7 +986,7 @@ function getTodayIsoDate() {
 }
 
 function saveCruiseBalancePayment(cruise, balancePaid, balancePaidDate) {
-  const updated = normalizeCruise({ ...cruise, balancePaid, balancePaidDate });
+  const updated = normalizeCruise({ ...cruise, balancePaid, balancePaidDate, updatedAt: new Date().toISOString() });
   return saveCruises(cruises.map((item) => item.id === cruise.id ? updated : item));
 }
 
@@ -1260,7 +1277,12 @@ elements.editForm.addEventListener("submit", (event) => {
   const existingId = document.querySelector("#edit-id").value;
   const existing = cruises.find((cruise) => cruise.id === existingId);
   try {
-    const updated = normalizeCruise({ ...source, id: existing?.id, date_added: existing?.date_added });
+    const updated = normalizeCruise({
+      ...source,
+      id: existing?.id,
+      date_added: existing?.date_added,
+      updatedAt: new Date().toISOString()
+    });
     const next = existing
       ? cruises.map((cruise) => cruise.id === existing.id ? updated : cruise)
       : [updated, ...cruises];
@@ -1369,13 +1391,20 @@ destinationEditForm.addEventListener("submit", (event) => {
     return;
   }
   const nextDestinations = destinations.map((item) => item === original ? name : item);
-  const nextCruises = cruises.map((cruise) => ({
-    ...cruise,
-    destination: cruise.destination === original ? name : cruise.destination,
-    departure_port: cruise.departure_port === original ? name : cruise.departure_port,
-    arrival_port: cruise.arrival_port === original ? name : cruise.arrival_port,
-    itinerary: cruise.itinerary.map((stop) => stop === original ? name : stop)
-  }));
+  const nextCruises = cruises.map((cruise) => {
+    const updated = {
+      ...cruise,
+      destination: cruise.destination === original ? name : cruise.destination,
+      departure_port: cruise.departure_port === original ? name : cruise.departure_port,
+      arrival_port: cruise.arrival_port === original ? name : cruise.arrival_port,
+      itinerary: cruise.itinerary.map((stop) => stop === original ? name : stop)
+    };
+    const changed = updated.destination !== cruise.destination ||
+      updated.departure_port !== cruise.departure_port ||
+      updated.arrival_port !== cruise.arrival_port ||
+      updated.itinerary.some((stop, index) => stop !== cruise.itinerary[index]);
+    return changed ? { ...updated, updatedAt: new Date().toISOString() } : updated;
+  });
   const nextCoordinates = Object.assign(Object.create(null), destinationCoordinates);
   delete nextCoordinates[original];
   if (coordinates) nextCoordinates[name] = coordinates;
@@ -1401,8 +1430,9 @@ document.querySelector("#close-destination-edit-button").addEventListener("click
 
 document.querySelector("#export-button").addEventListener("click", () => {
   const contents = JSON.stringify({
-    version: 1,
-    exported_at: new Date().toISOString(),
+    app: "cunard-queens-grill-tracker",
+    schemaVersion: 2,
+    exportedAt: new Date().toISOString(),
     destinations,
     destination_coordinates: destinationCoordinates,
     cruises
@@ -1418,50 +1448,200 @@ document.querySelector("#export-button").addEventListener("click", () => {
 document.querySelector("#import-button").addEventListener("click", () => {
   elements.importForm.reset();
   elements.importError.hidden = true;
+  resetImportPreview();
   elements.importDialog.showModal();
 });
 document.querySelector("#cancel-import-button").addEventListener("click", () => elements.importDialog.close());
 document.querySelector("#close-import-button").addEventListener("click", () => elements.importDialog.close());
-elements.importForm.addEventListener("submit", async (event) => {
+elements.importFile.addEventListener("change", async () => {
+  const sequence = ++importPreviewSequence;
+  const file = elements.importFile.files?.[0];
+  pendingImport = null;
+  elements.importError.hidden = true;
+  clearImportPreviewDetails();
+  elements.importPreview.hidden = false;
+  elements.importPreviewSummary.textContent = file ? "Checking backup…" : "";
+  elements.importConfirmButton.disabled = true;
+  if (!file) {
+    resetImportPreview();
+    return;
+  }
+
+  try {
+    const preview = createImportPreview(await file.text());
+    if (sequence !== importPreviewSequence) return;
+    pendingImport = preview;
+    renderImportPreview();
+  } catch (error) {
+    if (sequence !== importPreviewSequence) return;
+    elements.importError.textContent = `Import preview failed: ${error.message}`;
+    elements.importError.hidden = false;
+    elements.importPreviewSummary.textContent = "This backup cannot be imported.";
+    elements.importConfirmButton.disabled = true;
+  }
+});
+elements.importForm.addEventListener("change", (event) => {
+  if (event.target.name === "import-mode" && pendingImport) renderImportPreview();
+});
+elements.importForm.addEventListener("submit", (event) => {
   event.preventDefault();
   elements.importError.hidden = true;
-  const file = elements.importFile.files?.[0];
-  if (!file) return;
+  if (!pendingImport || !pendingImport.importable.length) {
+    elements.importError.textContent = "Select a backup containing at least one valid cruise.";
+    elements.importError.hidden = false;
+    return;
+  }
   try {
-    const parsed = JSON.parse(await file.text());
-    const entries = Array.isArray(parsed) ? parsed : parsed?.cruises;
-    if (!Array.isArray(entries)) throw new Error("The JSON file must contain a cruises array.");
-    if (parsed.destinations !== undefined &&
-      (!Array.isArray(parsed.destinations) || parsed.destinations.some((item) => typeof item !== "string"))) {
-      throw new Error("The JSON destinations field must be a list of names.");
-    }
-    const importedCoordinates = parsed.destination_coordinates === undefined
-      ? {}
-      : normalizeDestinationCoordinates(parsed.destination_coordinates);
-    const imported = entries.map((entry) => normalizeCruise(entry));
-    if (!imported.length) throw new Error("No cruises were found in this file.");
     const mode = new FormData(elements.importForm).get("import-mode");
-    const next = mode === "replace" ? imported : mergeCruises(cruises, imported);
+    const imported = mode === "replace"
+      ? pendingImport.importable
+      : pendingImport.diff.added.map((entry) => pendingImport.rows[entry.index].cruise)
+        .concat(pendingImport.diff.updated.map((entry) => pendingImport.rows[entry.index].cruise));
+    const importedCount = mode === "replace"
+      ? imported.length
+      : pendingImport.diff.added.length + pendingImport.diff.updated.length;
+    const next = mode === "replace" ? imported : mergeCruises(cruises, pendingImport);
     if (!saveCruises(
       next,
-      Array.isArray(parsed.destinations) ? parsed.destinations : [],
-      importedCoordinates
+      pendingImport.backup.destinations,
+      pendingImport.importedCoordinates
     )) return;
     elements.importDialog.close();
-    showStatus(`${imported.length} cruise${imported.length === 1 ? "" : "s"} imported (${mode === "replace" ? "replaced" : "merged"}).`, "success");
+    showStatus(`${importedCount} cruise${importedCount === 1 ? "" : "s"} imported (${mode === "replace" ? "replaced" : "merged"}).`, "success");
   } catch (error) {
     elements.importError.textContent = `Import failed: ${error.message}`;
     elements.importError.hidden = false;
   }
 });
 
-function mergeCruises(current, imported) {
+function resetImportPreview() {
+  importPreviewSequence += 1;
+  pendingImport = null;
+  elements.importPreview.hidden = true;
+  elements.importPreviewSummary.textContent = "";
+  clearImportPreviewDetails();
+  elements.importConfirmButton.disabled = true;
+}
+
+function clearImportPreviewDetails() {
+  elements.importInvalidSummary.hidden = true;
+  elements.importInvalidSummary.textContent = "";
+  elements.importInvalidDetails.replaceChildren();
+  elements.importConflictWarning.hidden = true;
+  elements.importConflictWarning.textContent = "";
+  elements.importConflictDetails.replaceChildren();
+  elements.importReplaceSummary.hidden = true;
+  elements.importReplaceSummary.textContent = "";
+}
+
+function createImportPreview(rawText) {
+  const backup = detectAndMigrateBackup(rawText);
+  const importedCoordinates = normalizeDestinationCoordinates(backup.destination_coordinates);
+  const invalidRows = [];
+  const rows = [];
+
+  backup.cruises.forEach((record, sourceIndex) => {
+    const validation = validateCruiseRecord(record, sourceIndex);
+    if (!validation.valid) {
+      invalidRows.push({ index: sourceIndex, errors: validation.errors });
+      return;
+    }
+    try {
+      rows.push({
+        sourceIndex,
+        normalized: validation.normalized,
+        cruise: normalizeCruise(validation.normalized)
+      });
+    } catch (error) {
+      invalidRows.push({ index: sourceIndex, errors: [error.message] });
+    }
+  });
+
+  const diff = computeImportDiff(cruises, rows.map((row) => row.normalized));
+  const invalidCandidateIndices = new Set(diff.invalid.map((entry) => entry.index));
+  const duplicateCandidateIndices = new Set(
+    diff.skipped.filter((entry) => entry.reason === "duplicate").map((entry) => entry.index)
+  );
+  const importable = rows
+    .filter((_, index) => !invalidCandidateIndices.has(index) && !duplicateCandidateIndices.has(index))
+    .map((row) => row.cruise);
+
+  return { backup, importedCoordinates, invalidRows, rows, diff, importable };
+}
+
+function renderImportPreview() {
+  const preview = pendingImport;
+  if (!preview) return;
+  const invalidRows = [
+    ...preview.invalidRows,
+    ...preview.diff.invalid.map((entry) => ({
+      index: preview.rows[entry.index].sourceIndex,
+      errors: entry.errors
+    }))
+  ];
+  const counts = `${preview.diff.updated.length} updated, ${preview.diff.added.length} added, ${preview.diff.skipped.length} skipped`;
+  elements.importPreview.hidden = false;
+  elements.importPreviewSummary.textContent = invalidRows.length
+    ? `${counts}, ${invalidRows.length} invalid.`
+    : `${counts}.`;
+
+  elements.importInvalidSummary.hidden = invalidRows.length === 0;
+  elements.importInvalidSummary.textContent = invalidRows.length
+    ? `${invalidRows.length} invalid row${invalidRows.length === 1 ? "" : "s"} will be ignored:`
+    : "";
+  elements.importInvalidDetails.replaceChildren();
+  for (const invalid of invalidRows.slice(0, 5)) {
+    const item = document.createElement("li");
+    item.textContent = `Row ${invalid.index + 1}: ${invalid.errors.join(" ")}`;
+    elements.importInvalidDetails.append(item);
+  }
+  if (invalidRows.length > 5) {
+    const item = document.createElement("li");
+    item.textContent = `${invalidRows.length - 5} more invalid row${invalidRows.length - 5 === 1 ? "" : "s"}.`;
+    elements.importInvalidDetails.append(item);
+  }
+
+  const conflicts = preview.diff.conflicts;
+  elements.importConflictWarning.hidden = conflicts.length === 0;
+  elements.importConflictWarning.textContent = conflicts.length
+    ? "Some local voyages have newer timestamps and will be overwritten by this import:"
+    : "";
+  elements.importConflictDetails.replaceChildren();
+  for (const conflict of conflicts.slice(0, 5)) {
+    const item = document.createElement("li");
+    item.textContent = `${conflict.incoming.ship} — ${conflict.incoming.cruise_number || conflict.incoming.departure_date}`;
+    elements.importConflictDetails.append(item);
+  }
+  if (conflicts.length > 5) {
+    const item = document.createElement("li");
+    item.textContent = `${conflicts.length - 5} more voyage${conflicts.length - 5 === 1 ? "" : "s"}.`;
+    elements.importConflictDetails.append(item);
+  }
+
+  const mode = new FormData(elements.importForm).get("import-mode");
+  elements.importReplaceSummary.hidden = mode !== "replace";
+  elements.importReplaceSummary.textContent = mode === "replace"
+    ? `Replace will overwrite ${cruises.length} existing voyage${cruises.length === 1 ? "" : "s"}.`
+    : "";
+  elements.importConfirmButton.disabled = preview.importable.length === 0;
+}
+
+function mergeCruises(current, preview) {
   const merged = [...current];
-  for (const cruise of imported) {
-    const index = merged.findIndex((item) => item.id === cruise.id ||
-      (item.cruise_number === cruise.cruise_number && item.departure_date === cruise.departure_date));
-    if (index >= 0) merged[index] = { ...cruise, id: merged[index].id, date_added: merged[index].date_added };
-    else merged.unshift(cruise);
+  for (const entry of preview.diff.updated) {
+    const row = preview.rows[entry.index];
+    const index = merged.findIndex((item) => item.id === entry.existing.id);
+    if (index < 0) continue;
+    merged[index] = normalizeCruise({
+      ...merged[index],
+      ...row.normalized,
+      id: merged[index].id,
+      date_added: merged[index].date_added,
+      updatedAt: row.normalized.updatedAt ?? new Date().toISOString()
+    });
+  }
+  for (const entry of preview.diff.added) {
+    merged.unshift(preview.rows[entry.index].cruise);
   }
   return merged;
 }

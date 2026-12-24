@@ -380,10 +380,18 @@
           <label><input type="radio" name="import-mode" value="merge" checked> Merge with saved voyages</label>
           <label><input type="radio" name="import-mode" value="replace"> Replace saved voyages</label>
         </fieldset>
+        <section id="import-preview" class="import-preview" aria-live="polite" hidden>
+          <p id="import-preview-summary" class="import-preview-summary"></p>
+          <p id="import-replace-summary" class="import-preview-note" hidden></p>
+          <p id="import-conflict-warning" class="import-preview-warning" hidden></p>
+          <ul id="import-conflict-details" class="import-preview-list"></ul>
+          <p id="import-invalid-summary" class="import-preview-note" hidden></p>
+          <ul id="import-invalid-details" class="import-preview-list"></ul>
+        </section>
         <p id="import-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button class="button button-outline" id="cancel-import-button" type="button">Cancel</button>
-          <button class="button button-gold" type="submit">Import cruises</button>
+          <button class="button button-gold" id="confirm-import-button" type="submit" disabled>Import cruises</button>
         </div>
       </form>
     </dialog>

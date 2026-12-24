@@ -22,7 +22,7 @@ Day 1 is embarkation: it uses the departure date and departure port. Enter one i
 
 ## Back up or move your data
 
-Use **Export JSON** to download `cunard-cruises-backup.json`. **Import JSON** accepts that file (or a JSON array of cruise records) and can merge it with or replace the current collection. Merging updates matching cruise numbers and departure dates instead of creating duplicates.
+Use **Export JSON** to download `cunard-cruises-backup.json`, a schema v2 envelope containing the app identifier, export timestamp, cruises, destinations, and custom destination coordinates. Each cruise retains its existing fields along with its ID, balance-payment fields, and `updatedAt` timestamp. **Import JSON** accepts v2 backups, legacy v1 backups, `{ "cruises": [...] }` objects, or a JSON array of cruise records. It validates rows and previews additions, updates, skipped duplicates, invalid rows, and any newer local timestamps before you choose to merge or replace. Invalid rows are ignored; the import is disabled if no valid cruises remain. Replace mode reports how many saved voyages it will overwrite. Destinations and custom coordinates are validated and merged without removing saved destination names.
 
 Use **Print voyages** to print or save a paper/PDF copy of the currently filtered and sorted cruise list. Each cruise also has a **Save as PDF** action to download a PDF summary. The **Map** action opens the saved CruiseGlobe URL; add the per-cruise URL in the cruise editor if one has not been saved yet.
 

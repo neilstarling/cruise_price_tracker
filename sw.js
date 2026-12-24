@@ -1,6 +1,6 @@
-const CACHE_NAME = "cunard-queens-grill-v16";
+const CACHE_NAME = "cunard-queens-grill-v17";
 const APP_ASSETS = [
-  "./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg",
+  "./", "./index.html", "./styles.css", "./app.js", "./js/backupSchema.js", "./manifest.json", "./icon.svg",
   "./queen_mary_2.jpg", "./queen_victoria.jpg", "./queen_elizabeth.jpg", "./queen_anne.jpg",
   "./js/map.js", "./js/ports.js", "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
   "./vendor/leaflet/images/marker-icon.png", "./vendor/leaflet/images/marker-icon-2x.png",
