@@ -1804,6 +1804,17 @@ function downloadBackupContents(contents) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function downloadBackupFallback(contents, reason) {
+  try {
+    downloadBackupContents(contents);
+  } catch (error) {
+    showStatus(`${reason} The backup download also failed: ${error.message}. Use Export JSON to try again.`, "error");
+    return;
+  }
+  if (!recordBackupExport()) return;
+  showStatus(`${reason} The JSON backup was downloaded instead.`, "info");
+}
+
 document.querySelector("#export-button").addEventListener("click", () => {
   if (cruiseStorageIssue) {
     if (downloadRawCruiseData()) {
@@ -1832,14 +1843,12 @@ elements.shareBackupButton.addEventListener("click", async () => {
     try {
       canShareFile = navigator.canShare({ files: [file] });
     } catch (error) {
-      showStatus(`Could not prepare the backup for sharing: ${error.message}`, "error");
+      downloadBackupFallback(contents, `File sharing could not be checked: ${error.message}.`);
       return;
     }
   }
   if (!canShareFile) {
-    downloadBackupContents(contents);
-    if (!recordBackupExport()) return;
-    showStatus("File sharing is unavailable here, so the JSON backup was downloaded instead.", "info");
+    downloadBackupFallback(contents, "File sharing is unavailable on this device.");
     return;
   }
 
@@ -1849,8 +1858,9 @@ elements.shareBackupButton.addEventListener("click", async () => {
       title: "Cunard Queens Grill Tracker backup"
     });
   } catch (error) {
-    if (error.name === "AbortError") return;
-    showStatus(`Could not share the backup: ${error.message}`, "error");
+    const permissionDenied = error.name === "NotAllowedError" || /permission|denied/i.test(error.message);
+    if (error.name === "AbortError" && !permissionDenied) return;
+    downloadBackupFallback(contents, `Could not share the backup${error.message ? `: ${error.message}` : ""}.`);
     return;
   }
   if (!recordBackupExport()) return;
