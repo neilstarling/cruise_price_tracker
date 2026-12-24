@@ -122,9 +122,22 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .status-message { margin: 0 0 18px; padding: 12px 15px; border: 1px solid #e8d9b8; border-radius: 3px; color: var(--navy); background: #fbf6e9; font-size: 13.8px; line-height: 1.5; }
 .status-message[data-kind="error"] { border-color: #ecc8c4; color: #7a2c28; background: #fff5f4; }
 .status-message[data-kind="success"] { border-color: #c9decf; color: #285b39; background: #f3fbf5; }
+.balance-due-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 13px; margin: -8px 0 24px; padding: 11px 13px; border: 1px solid #e2ded3; border-left: 4px solid var(--navy-soft); border-radius: 4px; color: var(--navy); background: #fbfaf6; }
+.balance-due-strip[hidden] { display: none; }
+.balance-due-strip[data-urgency="approaching"] { border-color: #ead9b7; border-left-color: var(--gold); background: #fbf6e9; }
+.balance-due-strip[data-urgency="urgent"] { border-color: #ecc8c4; border-left-color: var(--danger); color: #7a2c28; background: #fff5f4; }
+.balance-due-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+.balance-due-message { min-width: 0; margin: 0; font-size: 12.65px; font-weight: 600; line-height: 1.55; }
+.balance-due-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.balance-due-actions .button { min-height: 34px; padding: 0 11px; font-size: 11.5px; white-space: nowrap; }
 .cruise-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 
 .cruise-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid #e9e4da; border-radius: 4px; background: var(--paper); box-shadow: 0 6px 24px rgba(16,35,63,.045); }
+.cruise-card.balance-card-highlight { animation: balance-card-pulse 1.7s ease-out; }
+@keyframes balance-card-pulse {
+  0%, 35% { box-shadow: 0 0 0 3px rgba(179,139,76,.82), 0 6px 24px rgba(16,35,63,.045); }
+  100% { box-shadow: 0 0 0 0 rgba(179,139,76,0), 0 6px 24px rgba(16,35,63,.045); }
+}
 .card-top { display: flex; justify-content: space-between; align-items: start; gap: 15px; padding: 21px 23px 16px; }
 .ship-image { display: block; width: clamp(150px, 28vw, 240px); aspect-ratio: 16 / 9; border-radius: 2px; object-fit: cover; }
 .ship-image[hidden] { display: none; }
@@ -287,6 +300,8 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .filters { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
   .filters select, .filters label:last-child select, .filters label:nth-last-child(2) select, .filters label:nth-last-child(3) select { width: 100%; min-width: 0; font-size: 11.5px; }
   .print-button { grid-column: 1 / -1; justify-self: start; }
+  .balance-due-strip { grid-template-columns: auto minmax(0, 1fr); gap: 9px 11px; margin-top: -8px; }
+  .balance-due-actions { grid-column: 2; flex-wrap: wrap; }
   .card-top { padding: 18px 16px 13px; }
   .card-actions { max-width: 190px; }
   .card-body { padding: 0 16px 16px; }
@@ -326,7 +341,7 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   @page calendar { size: A4 landscape; margin: 10mm; }
   body { min-width: 0; color: #111; background: white; }
   .site-header { height: auto; padding: 0 0 14px; border-bottom: 1px solid #999; }
-  .header-actions, .hero, .filters, .status-message, .card-actions, .empty-state, .site-footer { display: none !important; }
+  .header-actions, .hero, .filters, .status-message, .balance-due-strip, .card-actions, .empty-state, .site-footer { display: none !important; }
   .map-panel { display: none !important; }
   .collection { min-height: 0; padding: 22px 0 0; }
   .collection-heading { margin-bottom: 16px; }

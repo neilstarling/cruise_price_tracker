@@ -39,6 +39,10 @@ const elements = {
   emptyManualButton: document.querySelector("#empty-manual-button"),
   status: document.querySelector("#status-message"),
   list: document.querySelector("#cruise-list"),
+  balanceDueStrip: document.querySelector("#balance-due-strip"),
+  balanceDueMessage: document.querySelector("#balance-due-message"),
+  balanceDueView: document.querySelector("#balance-due-view"),
+  balanceDueReminder: document.querySelector("#balance-due-reminder"),
   empty: document.querySelector("#empty-state"),
   count: document.querySelector("#cruise-count"),
   printButton: document.querySelector("#print-button"),
@@ -82,6 +86,7 @@ const elements = {
 
 let cruises = loadCruises();
 let destinationCoordinates = loadDestinationCoordinates();
+let balanceDueCruise = null;
 let destinations = collectDestinations([
   ...loadDestinations(cruises),
   ...Object.keys(destinationCoordinates)
@@ -363,6 +368,164 @@ function getBalanceDueDate(departureDate) {
   return date.toISOString().slice(0, 10);
 }
 
+function getDaysUntilDate(dateValue) {
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const targetUtc = Date.parse(`${dateValue}T00:00:00Z`);
+  return Math.round((targetUtc - todayUtc) / 86_400_000);
+}
+
+function formatBalanceDate(value) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function formatPounds(value) {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
+function renderBalanceDueStrip() {
+  const outstandingBalances = cruises
+    .filter((cruise) => cruise.status === "upcoming" && cruise.remaining_balance > 0)
+    .map((cruise) => {
+      const dueDate = getBalanceDueDate(cruise.departure_date);
+      return { cruise, dueDate, daysUntilDue: getDaysUntilDate(dueDate) };
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const nextBalance = outstandingBalances[0];
+  balanceDueCruise = nextBalance?.cruise ?? null;
+  if (!nextBalance) {
+    elements.balanceDueStrip.hidden = true;
+    return;
+  }
+
+  const { cruise, dueDate, daysUntilDue } = nextBalance;
+  const amount = formatPounds(cruise.remaining_balance);
+  const voyage = `${cruise.ship} (${cruise.departure_port} → ${cruise.arrival_port})`;
+  let message;
+  if (daysUntilDue < 0) {
+    const overdueDays = Math.abs(daysUntilDue);
+    message = `Balance overdue by ${overdueDays} ${overdueDays === 1 ? "day" : "days"}: ${amount} for ${voyage} — was due ${formatBalanceDate(dueDate)}`;
+  } else if (daysUntilDue === 0) {
+    message = `Balance due today: ${amount} for ${voyage} — due ${formatBalanceDate(dueDate)}`;
+  } else {
+    message = `Next balance due: ${amount} for ${voyage} in ${daysUntilDue} ${daysUntilDue === 1 ? "day" : "days"} — due ${formatBalanceDate(dueDate)}`;
+  }
+  elements.balanceDueMessage.textContent = message;
+  elements.balanceDueStrip.dataset.urgency = daysUntilDue > 60
+    ? "neutral"
+    : daysUntilDue >= 30
+      ? "approaching"
+      : "urgent";
+  elements.balanceDueStrip.hidden = false;
+}
+
+function escapeIcsText(value) {
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
+
+function foldIcsLine(line) {
+  const folded = [];
+  const encoder = new TextEncoder();
+  let current = "";
+  let byteLength = 0;
+  for (const character of line) {
+    const characterBytes = encoder.encode(character).length;
+    if (byteLength + characterBytes > 75) {
+      folded.push(current);
+      current = " ";
+      byteLength = 1;
+    }
+    current += character;
+    byteLength += characterBytes;
+  }
+  folded.push(current);
+  return folded.join("\r\n");
+}
+
+function formatIcsTimestamp(date = new Date()) {
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+function downloadBalanceReminder(cruise) {
+  const dueDate = getBalanceDueDate(cruise.departure_date);
+  const dueDateCompact = dueDate.replaceAll("-", "");
+  const endDate = new Date(`${dueDate}T00:00:00Z`);
+  endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const endDateCompact = endDate.toISOString().slice(0, 10).replaceAll("-", "");
+  const cabinDetails = [
+    cruise.stateroom_category ? `Cabin category: ${cruise.stateroom_category}` : "",
+    cruise.cabin_number ? `Cabin number: ${cruise.cabin_number}` : ""
+  ].filter(Boolean);
+  const description = [
+    `Departure port: ${cruise.departure_port}`,
+    `Arrival port: ${cruise.arrival_port}`,
+    `Departure date: ${formatBalanceDate(cruise.departure_date)}`,
+    ...cabinDetails,
+    `Total fare: ${formatPounds(cruise.total_room_cost)}`,
+    `Deposit paid: ${cruise.deposit_paid === "" ? "Not recorded" : formatPounds(cruise.deposit_paid)}`,
+    `Remaining balance: ${formatPounds(cruise.remaining_balance)}`
+  ].join("\n");
+  const uid = `${globalThis.crypto?.randomUUID?.() ?? `balance-${Date.now()}-${Math.random().toString(36).slice(2)}`}@cunard-queens-grill-tracker`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Cunard Queens Grill Tracker//Balance Reminder//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${formatIcsTimestamp()}`,
+    `DTSTART;VALUE=DATE:${dueDateCompact}`,
+    `DTEND;VALUE=DATE:${endDateCompact}`,
+    `SUMMARY:${escapeIcsText(`Cunard Balance Due: ${formatPounds(cruise.remaining_balance)} — ${cruise.ship}`)}`,
+    `DESCRIPTION:${escapeIcsText(description)}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Balance due in 14 days",
+    "TRIGGER:-P14D",
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Balance due in 3 days",
+    "TRIGGER:-P3D",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ];
+  const calendar = `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
+  const url = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  const knownShipSlugs = {
+    "Queen Mary 2": "qm2",
+    "Queen Victoria": "qv",
+    "Queen Elizabeth": "qe",
+    "Queen Anne": "qa"
+  };
+  const shipSlug = Object.hasOwn(knownShipSlugs, cruise.ship)
+    ? knownShipSlugs[cruise.ship]
+    : cruise.ship.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
+  link.href = url;
+  link.download = `cunard-balance-due-${shipSlug}-${dueDate}.ics`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function isValidDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -502,6 +665,7 @@ function renderCruises() {
   elements.list.replaceChildren(...filtered.map((cruise) =>
     createCruiseCard(cruise, cruiseHistoryStats.get(cruise.id))
   ));
+  renderBalanceDueStrip();
   renderCruiseCalendar();
   renderSettingsDestinations();
   elements.mapStatusFilter.value = elements.statusFilter.value;
@@ -597,6 +761,7 @@ function createCalendarCruise(cruise) {
 function createCruiseCard(cruise, historyStats) {
   const card = document.createElement("article");
   card.className = "cruise-card";
+  card.dataset.cruiseId = cruise.id;
   card.innerHTML = `
     <div class="card-top">
       <div>
@@ -733,6 +898,26 @@ function createCruiseCard(cruise, historyStats) {
   });
   return card;
 }
+
+elements.balanceDueView.addEventListener("click", () => {
+  if (!balanceDueCruise) return;
+  elements.statusFilter.value = "upcoming";
+  elements.shipFilter.value = "all";
+  renderCruises();
+  activateCollectionTab(elements.cruisesTab);
+  const card = [...elements.list.querySelectorAll(".cruise-card")]
+    .find((item) => item.dataset.cruiseId === balanceDueCruise.id);
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.classList.remove("balance-card-highlight");
+  void card.offsetWidth;
+  card.classList.add("balance-card-highlight");
+  window.setTimeout(() => card.classList.remove("balance-card-highlight"), 1800);
+});
+
+elements.balanceDueReminder.addEventListener("click", () => {
+  if (balanceDueCruise) downloadBalanceReminder(balanceDueCruise);
+});
 
 function formatDate(value) {
   const date = new Date(`${value}T00:00:00`);

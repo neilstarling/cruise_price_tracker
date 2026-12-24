@@ -28,6 +28,8 @@ Use **Print voyages** to print or save a paper/PDF copy of the currently filtere
 
 The **Calendar** tab lists every saved cruise across all years, with status, cabin details, stateroom category, booked Days to Go, and the destination for each date from embarkation through return. Use **Print / save PDF** to print it or save it as a legible, paginated A4 landscape PDF.
 
+On the **Cruises** tab, the balance due strip highlights the earliest outstanding balance for a booked voyage. It updates with the 120-day balance due date and provides a shortcut to the voyage and a downloadable `.ics` reminder with 14-day and 3-day alerts.
+
 The **Help** tab provides a quick guide to cruise entry, statuses and payments, stateroom categories, itineraries, calendar, maps, PDF downloads, and backups.
 
 ## Map and offline use
