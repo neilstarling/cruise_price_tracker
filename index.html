@@ -23,7 +23,9 @@
         </span>
       </a>
       <nav class="header-actions" aria-label="App actions">
+        <span id="backup-status" class="backup-status" role="status" aria-live="polite"></span>
         <button class="button button-quiet" id="import-button" type="button">Import JSON</button>
+        <button class="button button-outline" id="share-backup-button" type="button">Share backup</button>
         <button class="button button-gold" id="export-button" type="button">Export JSON</button>
       </nav>
     </header>
@@ -211,6 +213,10 @@
               <p>Mark a cruise as Potential, Booked, or Completed, then filter the list by status. Return date is calculated from departure date and nights. Past booked voyages show how long ago they returned and offer a Mark completed action; an unpaid balance remains on the due strip until paid. Deposits cannot exceed the two-person stateroom cost. The balance due date is 120 days before departure.</p>
             </article>
             <article class="help-card">
+              <h3>Price history</h3>
+              <p>The app records a dated fare whenever the per-person price changes. Each voyage shows a compact chart and the change from its first recorded fare. Older voyages start with their saved date; history from before the app began tracking prices cannot be recovered.</p>
+            </article>
+            <article class="help-card">
               <h3>Cabin and destinations</h3>
               <p>Choose the stateroom category from Q6 Queens Suite, Q5 Queens Suite, Q4 Penthouse, or Q3 Penthouse. Day 1 is the departure date and departure port. Enter one stop per night from Day 2 onward; the final day (nights plus one) is the arrival date and port. Add, rename, or remove itinerary destinations in Settings. Removing a destination does not change saved cruise itineraries.</p>
             </article>
@@ -224,7 +230,7 @@
             </article>
             <article class="help-card">
               <h3>Back up your collection</h3>
-              <p>Export JSON downloads a backup. Import JSON can merge it with your collection or replace the saved cruises. Your data stays in this browser unless you export or share it.</p>
+              <p>The header shows when you last exported a backup and reminds you after 30 days. Export JSON downloads a file; Share backup opens your device's share sheet when supported, where you can choose a cloud-storage app. If sharing is unavailable, the backup downloads instead. Import JSON can merge it with your collection or replace the saved cruises.</p>
             </article>
           </div>
         </section>

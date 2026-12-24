@@ -18,6 +18,7 @@ const FIELD_ALIASES = {
   promo_notes: ["promo_notes", "promoNotes"],
   balancePaid: ["balancePaid"],
   balancePaidDate: ["balancePaidDate"],
+  priceHistory: ["priceHistory"],
   updatedAt: ["updatedAt"],
   date_added: ["date_added", "dateAdded"],
   id: ["id"]
@@ -27,7 +28,8 @@ const COMPARABLE_FIELDS = [
   "ship", "departure_date", "return_date", "nights", "status", "cruise_number",
   "destination", "departure_port", "arrival_port", "price_per_person", "deposit_paid",
   "balancePaid", "balancePaidDate", "map_url", "cabin_number", "stateroom_category",
-  "cabin_location", "cabin_position", "itinerary", "total_onboard_spend", "promo_notes"
+  "cabin_location", "cabin_position", "itinerary", "total_onboard_spend", "promo_notes",
+  "priceHistory"
 ];
 
 const ALWAYS_COMPARE_FIELDS = new Set([
@@ -72,6 +74,28 @@ function isTimestamp(value) {
 function isNumericInput(value) {
   return typeof value === "number" ||
     (typeof value === "string" && value.trim() !== "");
+}
+
+export function normalizePriceHistory(history) {
+  if (!Array.isArray(history)) {
+    throw new Error("Price history must be a list of dated per-person fares.");
+  }
+  return history.map((entry, index) => {
+    const pricePerPerson = Number(entry?.pricePerPerson);
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) || !isIsoDate(entry.date) ||
+      !isNumericInput(entry.pricePerPerson) || !Number.isFinite(Number(entry.pricePerPerson)) ||
+      Number(entry.pricePerPerson) <= 0) {
+      throw new Error(`Price history entry ${index + 1} must include a valid date and positive per-person fare.`);
+    }
+    const roundedPrice = Math.round(pricePerPerson * 100) / 100;
+    if (!Number.isFinite(roundedPrice)) {
+      throw new Error(`Price history entry ${index + 1} must include a valid date and positive per-person fare.`);
+    }
+    return {
+      date: entry.date,
+      pricePerPerson: roundedPrice
+    };
+  }).sort((left, right) => left.date.localeCompare(right.date));
 }
 
 function normalizeString(value) {
@@ -252,6 +276,18 @@ export function validateCruiseRecord(cruise, index = 0) {
   for (const [field, value] of Object.entries(FIELD_ALIASES)) {
     const supplied = readField(cruise, field);
     if (supplied.present && field !== "id") normalized[field] = supplied.value;
+  }
+  const priceHistoryField = readField(cruise, "priceHistory");
+  if (priceHistoryField.present && priceHistoryField.value == null) {
+    delete normalized.priceHistory;
+  } else if (priceHistoryField.present) {
+    try {
+      const priceHistory = normalizePriceHistory(priceHistoryField.value);
+      if (priceHistory.length) normalized.priceHistory = priceHistory;
+      else delete normalized.priceHistory;
+    } catch (error) {
+      errors.push(error.message);
+    }
   }
   normalized.ship = ship;
   normalized.departure_date = departureDate;

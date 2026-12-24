@@ -49,6 +49,9 @@ button { cursor: pointer; }
 .brand strong { display: block; font: 600 24.15px "Playfair Display", serif; letter-spacing: .03em; }
 .brand small { display: block; margin-top: 2px; color: var(--gold); font-size: 10.35px; font-weight: 700; letter-spacing: .17em; }
 .header-actions { display: flex; align-items: center; gap: 9px; }
+.backup-status { max-width: 190px; color: var(--muted); font-size: 10.35px; line-height: 1.4; text-align: right; }
+.backup-status[data-state="due"] { color: #875d10; font-weight: 700; }
+.backup-status[data-state="error"] { color: var(--danger); }
 
 .button {
   min-height: 42px;
@@ -185,6 +188,14 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .metric-value { color: var(--navy); font-size: 16.1px; font-weight: 700; }
 .metric-highlight { padding-left: 12px; border-left: 1px solid var(--gold-light); }
 .metric-highlight .metric-value { color: #926b35; font: 600 21.85px "Playfair Display", Georgia, serif; }
+.price-history { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
+.price-history-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.price-history-heading .metric-label { margin: 0; }
+.price-history-change { color: var(--navy); font-size: 11.5px; font-weight: 600; text-align: right; }
+.price-history-chart { display: block; width: 100%; height: 58px; margin-top: 7px; overflow: visible; }
+.price-history-line { fill: none; stroke: var(--gold); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5; }
+.price-history-point { fill: var(--paper); stroke: var(--navy-soft); stroke-width: 1.5; }
+.price-history-dates { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
 .promo-notes { margin: 15px 0 0; padding: 9px 11px; border-left: 2px solid var(--gold-light); color: #6f5c3c; background: #faf7f0; font-size: 11.5px; line-height: 1.5; }
 .card-foot { display: flex; justify-content: space-between; gap: 10px; padding: 10px 23px; border-top: 1px solid #f0ede7; color: #92979d; font-size: 10.35px; }
 
@@ -298,6 +309,9 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .import-preview-warning { margin-top: 8px !important; color: #875d10; font-weight: 600; }
 .import-preview-list { display: grid; gap: 3px; margin: 5px 0 0; padding-left: 19px; color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 800px) {
+  .site-header { height: auto; min-height: 82px; padding-top: 12px; padding-bottom: 12px; align-items: stretch; flex-direction: column; gap: 10px; }
+  .header-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .header-actions .backup-status { grid-column: 1 / -1; max-width: none; text-align: right; }
   .hero { padding-left: 8vw; }
   .hero-aside { right: 5%; width: 200px; }
   .cruise-list { grid-template-columns: 1fr; }
@@ -309,13 +323,12 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 }
 
 @media (max-width: 600px) {
-  .site-header { height: auto; min-height: 72px; padding: 12px 16px; align-items: flex-start; }
+  .site-header { min-height: 72px; padding: 12px 16px; }
   .brand { gap: 8px; }
   .brand img { width: 36px; height: 36px; }
   .brand strong { font-size: 19.55px; }
   .brand small { font-size: 8.05px; }
-  .header-actions { justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
-  .header-actions .button { min-height: 34px; padding: 0 8px; font-size: 11.5px; }
+  .header-actions .button { min-height: 34px; padding: 0 5px; font-size: 10.35px; }
   .hero { min-height: 340px; padding: 54px 24px; }
   .hero-aside { right: -80px; opacity: .6; }
   .hero-description { max-width: 340px; }
@@ -340,6 +353,8 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .cabin-details { grid-template-columns: 1fr 1fr; }
   .card-metrics { grid-template-columns: 1fr 1fr; row-gap: 16px; }
   .metric-highlight { grid-column: 1 / -1; padding: 12px 0 0; border-top: 1px solid var(--gold-light); border-left: 0; }
+  .price-history-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .price-history-change { text-align: left; }
   .site-footer { flex-direction: column; gap: 6px; padding: 15px 18px; }
   .dialog-shell { padding: 21px; }
   .form-grid { grid-template-columns: 1fr; gap: 12px; }

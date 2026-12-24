@@ -2,13 +2,17 @@ import { createCruiseMap } from "./js/map.js";
 import {
   computeImportDiff,
   detectAndMigrateBackup,
+  normalizePriceHistory,
   validateCruiseRecord
 } from "./js/backupSchema.js";
 
 const STORAGE_KEY = "cunard-queens-grill-cruises";
 const DESTINATIONS_STORAGE_KEY = "cunard-queens-grill-destinations";
 const DESTINATION_COORDINATES_STORAGE_KEY = "cunard-queens-grill-destination-coordinates";
+const LAST_EXPORT_STORAGE_KEY = "cunard-queens-grill-last-exported";
 const CRUISE_RECOVERY_FILENAME = "cunard-cruises-recovery.json";
+const BACKUP_REMINDER_DAYS = 30;
+const BACKUP_FILENAME = "cunard-cruises-backup.json";
 const DAY_AT_SEA = "Day at Sea";
 const ADD_DESTINATION_VALUE = "__add_new_destination__";
 const SHIP_IMAGES = {
@@ -56,6 +60,8 @@ const elements = {
   balanceDueView: document.querySelector("#balance-due-view"),
   balanceDueReminder: document.querySelector("#balance-due-reminder"),
   balanceDueMarkPaid: document.querySelector("#balance-due-mark-paid"),
+  backupStatus: document.querySelector("#backup-status"),
+  shareBackupButton: document.querySelector("#share-backup-button"),
   empty: document.querySelector("#empty-state"),
   count: document.querySelector("#cruise-count"),
   printButton: document.querySelector("#print-button"),
@@ -108,6 +114,9 @@ const elements = {
 
 let cruiseStorageIssue = null;
 let rawSavedCruiseData = null;
+let lastBackupExportedAt = null;
+let backupMetadataError = null;
+let backupMetadataLoaded = false;
 let cruises = loadCruises();
 let destinationCoordinates = loadDestinationCoordinates();
 let balanceDueCruise = null;
@@ -148,6 +157,67 @@ function showStatus(message, kind = "info") {
   elements.status.textContent = message;
   elements.status.dataset.kind = kind;
   elements.status.hidden = !message;
+}
+
+function loadBackupMetadata() {
+  if (backupMetadataLoaded) return;
+  backupMetadataLoaded = true;
+  try {
+    const saved = localStorage.getItem(LAST_EXPORT_STORAGE_KEY);
+    if (saved !== null) {
+      if (!isValidTimestamp(saved)) throw new Error("The saved export date is invalid.");
+      lastBackupExportedAt = saved;
+    }
+  } catch (error) {
+    backupMetadataError = error.message;
+  }
+}
+
+function formatBackupTimestamp(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date(value));
+}
+
+function renderBackupStatus() {
+  loadBackupMetadata();
+  if (backupMetadataError) {
+    elements.backupStatus.textContent = "Backup reminder unavailable";
+    elements.backupStatus.title = backupMetadataError;
+    elements.backupStatus.dataset.state = "error";
+    return;
+  }
+  if (!lastBackupExportedAt) {
+    elements.backupStatus.textContent = "No backup exported yet";
+    elements.backupStatus.removeAttribute("title");
+    elements.backupStatus.dataset.state = "due";
+    return;
+  }
+  const ageDays = Math.floor((Date.now() - Date.parse(lastBackupExportedAt)) / 86_400_000);
+  const lastExport = formatBackupTimestamp(lastBackupExportedAt);
+  elements.backupStatus.textContent = ageDays >= BACKUP_REMINDER_DAYS
+    ? `Backup due · last exported ${lastExport}`
+    : `Last exported ${lastExport}`;
+  elements.backupStatus.removeAttribute("title");
+  elements.backupStatus.dataset.state = ageDays >= BACKUP_REMINDER_DAYS ? "due" : "current";
+}
+
+function recordBackupExport() {
+  const exportedAt = new Date().toISOString();
+  try {
+    localStorage.setItem(LAST_EXPORT_STORAGE_KEY, exportedAt);
+    lastBackupExportedAt = exportedAt;
+    backupMetadataError = null;
+    backupMetadataLoaded = true;
+    renderBackupStatus();
+    return true;
+  } catch (error) {
+    backupMetadataError = error.message;
+    renderBackupStatus();
+    showStatus(`The backup was created, but its reminder date could not be saved: ${error.message}`, "error");
+    return false;
+  }
 }
 
 function loadCruises() {
@@ -451,9 +521,23 @@ function normalizeCruise(source) {
   cruise.balance_due_date = getBalanceDueDate(cruise.departure_date);
   cruise.days_to_go = cruise.status === "upcoming" ? getDaysToGo(cruise.departure_date) : null;
   const dateAdded = isValidTimestamp(source.date_added) ? source.date_added : new Date().toISOString();
+  const priceHistory = source.priceHistory == null
+    ? []
+    : normalizePriceHistory(source.priceHistory);
+  if (!priceHistory.length) {
+    priceHistory.push({
+      date: dateAdded.slice(0, 10),
+      pricePerPerson: Math.round(cruise.price_per_person * 100) / 100
+    });
+  }
+  const currentFare = Math.round(cruise.price_per_person * 100) / 100;
+  if (priceHistory.at(-1).pricePerPerson !== currentFare) {
+    priceHistory.push({ date: getTodayIsoDate(), pricePerPerson: currentFare });
+  }
   return {
     ...cruise,
     currency: "GBP",
+    priceHistory,
     id: typeof source.id === "string" && source.id ? source.id : createId(),
     date_added: dateAdded,
     updatedAt: isValidTimestamp(source.updatedAt) ? source.updatedAt : dateAdded,
@@ -808,6 +892,7 @@ function renderCruiseMap() {
 }
 
 function renderCruises() {
+  renderBackupStatus();
   renderCruiseRecoveryNotice();
   const filtered = getFilteredCruises();
   const sorters = {
@@ -918,6 +1003,69 @@ function createCalendarCruise(cruise) {
   return section;
 }
 
+function renderPriceHistory(card, cruise) {
+  const history = cruise.priceHistory;
+  const first = history[0];
+  const last = history.at(-1);
+  const difference = cruise.price_per_person - first.pricePerPerson;
+  const percentage = difference / first.pricePerPerson * 100;
+  const sign = difference > 0 ? "+" : "";
+  const change = `${sign}${formatMoney(difference, cruise.currency)} (${sign}${percentage.toFixed(1)}%)`;
+  card.querySelector(".price-history-change").textContent =
+    history.length > 1
+      ? `Since ${formatMoney(first.pricePerPerson, cruise.currency)} on ${formatDate(first.date)}: ${change}`
+      : `First recorded at ${formatMoney(first.pricePerPerson, cruise.currency)}`;
+
+  const chart = card.querySelector(".price-history-chart");
+  chart.setAttribute("aria-label",
+    `Price per person changed from ${formatMoney(first.pricePerPerson, cruise.currency)} on ${formatDate(first.date)} ` +
+    `to ${formatMoney(last.pricePerPerson, cruise.currency)} on ${formatDate(last.date)}.`);
+  const width = 320;
+  const height = 58;
+  const padding = 8;
+  const prices = history.map((entry) => entry.pricePerPerson);
+  const minimumPrice = Math.min(...prices);
+  const maximumPrice = Math.max(...prices);
+  const firstDate = Date.parse(`${first.date}T00:00:00Z`);
+  const lastDate = Date.parse(`${last.date}T00:00:00Z`);
+  const dateRange = lastDate - firstDate;
+  const priceRange = maximumPrice - minimumPrice;
+  const points = history.map((entry, index) => {
+    const timestamp = Date.parse(`${entry.date}T00:00:00Z`);
+    const progress = dateRange > 0
+      ? (timestamp - firstDate) / dateRange
+      : history.length > 1 ? index / (history.length - 1) : 0.5;
+    const x = padding + progress * (width - padding * 2);
+    const y = priceRange > 0
+      ? height - padding - ((entry.pricePerPerson - minimumPrice) / priceRange) * (height - padding * 2)
+      : height / 2;
+    return { x, y };
+  });
+
+  chart.replaceChildren();
+  if (points.length > 1) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.setAttribute("class", "price-history-line");
+    line.setAttribute("points", points.map(({ x, y }) => `${x},${y}`).join(" "));
+    chart.append(line);
+  }
+  for (const { x, y } of points) {
+    const point = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    point.setAttribute("class", "price-history-point");
+    point.setAttribute("cx", String(x));
+    point.setAttribute("cy", String(y));
+    point.setAttribute("r", "3");
+    chart.append(point);
+  }
+
+  const dates = card.querySelector(".price-history-dates");
+  const firstLabel = document.createElement("span");
+  firstLabel.textContent = `First · ${formatDate(first.date)}`;
+  const lastLabel = document.createElement("span");
+  lastLabel.textContent = history.length > 1 ? `Latest · ${formatDate(last.date)}` : "Initial fare";
+  dates.replaceChildren(firstLabel, lastLabel);
+}
+
 function createCruiseCard(cruise, historyStats) {
   const card = document.createElement("article");
   card.className = "cruise-card";
@@ -967,6 +1115,14 @@ function createCruiseCard(cruise, historyStats) {
         <div class="history-metric" hidden><span class="metric-label">Nights onboard</span><span class="metric-value history-nights"></span></div>
         <div class="history-metric" hidden><span class="metric-label">Average cost per night</span><span class="metric-value history-average"></span></div>
       </div>
+      <section class="price-history" aria-label="Price history">
+        <div class="price-history-heading">
+          <span class="metric-label">Price per person history</span>
+          <strong class="price-history-change"></strong>
+        </div>
+        <svg class="price-history-chart" viewBox="0 0 320 58" role="img"></svg>
+        <div class="price-history-dates"></div>
+      </section>
       <div class="balance-payment-controls" hidden>
         <span class="balance-paid-badge"></span>
         <button type="button" class="balance-payment-undo">Undo</button>
@@ -1033,6 +1189,7 @@ function createCruiseCard(cruise, historyStats) {
   putText(".remaining-balance", cruise.remaining_balance === "" ? "Not recorded" : formatMoney(cruise.remaining_balance, cruise.currency));
   putText(".balance-due-date", formatDate(cruise.balance_due_date));
   putText(".nightly-total", formatMoney(cruise.cost_per_night_total, cruise.currency));
+  renderPriceHistory(card, cruise);
   const paidControls = card.querySelector(".balance-payment-controls");
   const markPaidButton = card.querySelector(".mark-balance-paid-button");
   const balanceTrackedStatus = ["upcoming", "completed"].includes(cruise.status);
@@ -1472,6 +1629,7 @@ elements.editForm.addEventListener("submit", (event) => {
   try {
     const updated = normalizeCruise({
       ...source,
+      priceHistory: existing?.priceHistory,
       id: existing?.id,
       date_added: existing?.date_added,
       updatedAt: new Date().toISOString()
@@ -1624,14 +1782,8 @@ destinationEditForm.addEventListener("submit", (event) => {
 document.querySelector("#cancel-destination-edit-button").addEventListener("click", closeDestinationEdit);
 document.querySelector("#close-destination-edit-button").addEventListener("click", closeDestinationEdit);
 
-document.querySelector("#export-button").addEventListener("click", () => {
-  if (cruiseStorageIssue) {
-    if (downloadRawCruiseData()) {
-      showStatus("Exported the untouched saved cruise data for recovery.", "success");
-    }
-    return;
-  }
-  const contents = JSON.stringify({
+function createBackupContents() {
+  return JSON.stringify({
     app: "cunard-queens-grill-tracker",
     schemaVersion: 2,
     exportedAt: new Date().toISOString(),
@@ -1639,13 +1791,70 @@ document.querySelector("#export-button").addEventListener("click", () => {
     destination_coordinates: destinationCoordinates,
     cruises
   }, null, 2);
+}
+
+function downloadBackupContents(contents) {
   const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "cunard-cruises-backup.json";
+  link.download = BACKUP_FILENAME;
+  document.body.append(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+document.querySelector("#export-button").addEventListener("click", () => {
+  if (cruiseStorageIssue) {
+    if (downloadRawCruiseData()) {
+      showStatus("Exported the untouched saved cruise data for recovery.", "success");
+    }
+    return;
+  }
+  downloadBackupContents(createBackupContents());
+  if (!recordBackupExport()) return;
   showStatus(`Exported ${cruises.length} cruise${cruises.length === 1 ? "" : "s"}.`, "success");
+});
+elements.shareBackupButton.addEventListener("click", async () => {
+  if (cruiseStorageIssue) {
+    if (downloadRawCruiseData()) {
+      showStatus("Saved a recovery copy by download; sharing is unavailable until cruise data is repaired.", "info");
+    }
+    return;
+  }
+
+  const contents = createBackupContents();
+  let file = null;
+  let canShareFile = false;
+  if (typeof File === "function" && typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function") {
+    file = new File([contents], BACKUP_FILENAME, { type: "application/json" });
+    try {
+      canShareFile = navigator.canShare({ files: [file] });
+    } catch (error) {
+      showStatus(`Could not prepare the backup for sharing: ${error.message}`, "error");
+      return;
+    }
+  }
+  if (!canShareFile) {
+    downloadBackupContents(contents);
+    if (!recordBackupExport()) return;
+    showStatus("File sharing is unavailable here, so the JSON backup was downloaded instead.", "info");
+    return;
+  }
+
+  try {
+    await navigator.share({
+      files: [file],
+      title: "Cunard Queens Grill Tracker backup"
+    });
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    showStatus(`Could not share the backup: ${error.message}`, "error");
+    return;
+  }
+  if (!recordBackupExport()) return;
+  showStatus("Backup shared. Choose a storage destination in your device's share sheet.", "success");
 });
 document.querySelector("#import-button").addEventListener("click", () => {
   elements.importForm.reset();
