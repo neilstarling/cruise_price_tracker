@@ -58,6 +58,13 @@ function isIsoDate(value) {
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
 
+function calculateReturnDate(departureDate, nights) {
+  if (!isIsoDate(departureDate) || !Number.isSafeInteger(nights) || nights < 1) return "";
+  const date = new Date(`${departureDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + nights);
+  return date.toISOString().slice(0, 10);
+}
+
 function isTimestamp(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value));
 }
@@ -209,6 +216,15 @@ export function validateCruiseRecord(cruise, index = 0) {
   if (priceValue === "" || priceValue === null || !Number.isFinite(pricePerPerson) || pricePerPerson <= 0) {
     errors.push("Price per person must be a positive finite number.");
   }
+  const returnDateField = readField(cruise, "return_date");
+  if (returnDateField.present && returnDateField.value !== null && returnDateField.value !== "") {
+    if (!isIsoDate(returnDateField.value)) {
+      errors.push("Return date must be a valid YYYY-MM-DD date.");
+    } else if (isIsoDate(departureDate) && Number.isSafeInteger(nights) && nights > 0 &&
+      returnDateField.value !== calculateReturnDate(departureDate, nights)) {
+      errors.push("Return date must be departure date plus the number of nights.");
+    }
+  }
   for (const [field, label] of [
     ["deposit_paid", "Deposit paid"],
     ["total_onboard_spend", "Total onboard spend"]
@@ -217,6 +233,15 @@ export function validateCruiseRecord(cruise, index = 0) {
     if (supplied.present && supplied.value !== "" && supplied.value !== null) {
       const value = isNumericInput(supplied.value) ? Number(supplied.value) : Number.NaN;
       if (!Number.isFinite(value) || value < 0) errors.push(`${label} must be a non-negative finite number.`);
+    }
+  }
+  const depositField = readField(cruise, "deposit_paid");
+  if (depositField.present && depositField.value !== "" && depositField.value !== null &&
+    Number.isFinite(pricePerPerson)) {
+    const deposit = isNumericInput(depositField.value) ? Number(depositField.value) : Number.NaN;
+    const totalFare = Math.round(pricePerPerson * 200) / 100;
+    if (Number.isFinite(deposit) && deposit > totalFare) {
+      errors.push("Deposit paid cannot exceed the total two-person stateroom cost.");
     }
   }
 

@@ -186,7 +186,7 @@
               <h2 id="settings-title">Destinations</h2>
             </div>
           </div>
-          <p class="settings-description">Manage itinerary destinations and add optional coordinates for ports not in the built-in map lookup. Existing saved itineraries are preserved if a destination is removed.</p>
+          <p class="settings-description">Manage itinerary destinations and add optional coordinates for ports not in the built-in map lookup. Removing a destination never changes saved voyages; if one still uses it, it will reappear in this list after reload.</p>
           <form id="settings-destination-form" class="settings-add-form">
             <label class="sr-only" for="settings-new-destination">New destination name</label>
             <input id="settings-new-destination" class="text-input" autocomplete="off" placeholder="Add a destination" required>
@@ -208,7 +208,7 @@
             </article>
             <article class="help-card">
               <h3>Status and payments</h3>
-              <p>Mark a cruise as Potential, Booked, or Completed, then filter the list by status. Booked cruises show Days to Go, recalculated whenever the app opens. Completed and booked cruises also show cumulative cruise number, nights onboard, and average suite cost per night, excluding potential cruises. The remaining balance is the two-person stateroom cost minus the deposit paid. The balance due date is 120 days before departure.</p>
+              <p>Mark a cruise as Potential, Booked, or Completed, then filter the list by status. Return date is calculated from departure date and nights. Past booked voyages show how long ago they returned and offer a Mark completed action; an unpaid balance remains on the due strip until paid. Deposits cannot exceed the two-person stateroom cost. The balance due date is 120 days before departure.</p>
             </article>
             <article class="help-card">
               <h3>Cabin and destinations</h3>
@@ -216,7 +216,7 @@
             </article>
             <article class="help-card">
               <h3>Calendar</h3>
-              <p>The Calendar tab shows every saved cruise, stateroom category, and booked Days to Go, with daily destinations from embarkation through return. Use Print / save PDF to print the calendar or save it as a PDF.</p>
+              <p>The Calendar tab shows every saved cruise, stateroom category, cruise timing, and daily destinations from embarkation through return. Use Print / save PDF to print the calendar or save it as a PDF.</p>
             </article>
             <article class="help-card">
               <h3>Maps and PDF</h3>
@@ -260,7 +260,7 @@
           <label><span>Destination</span><input class="text-input" name="destination" required></label>
           <label><span>Duration (nights)</span><input class="text-input" name="nights" type="number" min="1" step="1" required></label>
           <label><span>Departure date</span><input class="text-input" name="departure_date" type="date" required></label>
-          <label><span>Return date</span><input class="text-input" name="return_date" type="date" required></label>
+          <label><span>Return date (calculated from departure and nights)</span><input class="text-input" name="return_date" type="date" readonly required></label>
           <label><span>Cruise status</span>
             <select class="text-input" name="status">
               <option value="potential">Potential</option>
