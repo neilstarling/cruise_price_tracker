@@ -56,6 +56,16 @@
           <button class="tab-button" id="help-tab" type="button" aria-selected="false">Help</button>
         </nav>
         <div id="status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+        <aside id="cruise-recovery-notice" class="cruise-recovery-notice" role="alert" aria-live="assertive" hidden>
+          <div>
+            <strong>Saved voyage data needs attention</strong>
+            <p id="cruise-recovery-message"></p>
+          </div>
+          <div class="cruise-recovery-actions">
+            <button id="download-cruise-recovery" class="button button-outline" type="button">Download recovery copy</button>
+            <button id="remove-invalid-cruises" class="button button-outline" type="button" hidden>Remove invalid records</button>
+          </div>
+        </aside>
         <div id="cruises-panel">
         <div class="collection-heading">
           <div>
@@ -377,7 +387,7 @@
         </label>
         <fieldset class="import-options">
           <legend>How should it be imported?</legend>
-          <label><input type="radio" name="import-mode" value="merge" checked> Merge with saved voyages</label>
+          <label><input id="import-merge-option" type="radio" name="import-mode" value="merge" checked> Merge with saved voyages</label>
           <label><input type="radio" name="import-mode" value="replace"> Replace saved voyages</label>
         </fieldset>
         <section id="import-preview" class="import-preview" aria-live="polite" hidden>

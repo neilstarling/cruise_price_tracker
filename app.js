@@ -8,6 +8,7 @@ import {
 const STORAGE_KEY = "cunard-queens-grill-cruises";
 const DESTINATIONS_STORAGE_KEY = "cunard-queens-grill-destinations";
 const DESTINATION_COORDINATES_STORAGE_KEY = "cunard-queens-grill-destination-coordinates";
+const CRUISE_RECOVERY_FILENAME = "cunard-cruises-recovery.json";
 const DAY_AT_SEA = "Day at Sea";
 const ADD_DESTINATION_VALUE = "__add_new_destination__";
 const SHIP_IMAGES = {
@@ -45,6 +46,10 @@ const elements = {
   manualAddButton: document.querySelector("#manual-add-button"),
   emptyManualButton: document.querySelector("#empty-manual-button"),
   status: document.querySelector("#status-message"),
+  cruiseRecoveryNotice: document.querySelector("#cruise-recovery-notice"),
+  cruiseRecoveryMessage: document.querySelector("#cruise-recovery-message"),
+  downloadCruiseRecovery: document.querySelector("#download-cruise-recovery"),
+  removeInvalidCruises: document.querySelector("#remove-invalid-cruises"),
   list: document.querySelector("#cruise-list"),
   balanceDueStrip: document.querySelector("#balance-due-strip"),
   balanceDueMessage: document.querySelector("#balance-due-message"),
@@ -97,9 +102,12 @@ const elements = {
   importConflictWarning: document.querySelector("#import-conflict-warning"),
   importConflictDetails: document.querySelector("#import-conflict-details"),
   importReplaceSummary: document.querySelector("#import-replace-summary"),
-  importConfirmButton: document.querySelector("#confirm-import-button")
+  importConfirmButton: document.querySelector("#confirm-import-button"),
+  importMergeOption: document.querySelector("#import-merge-option")
 };
 
+let cruiseStorageIssue = null;
+let rawSavedCruiseData = null;
 let cruises = loadCruises();
 let destinationCoordinates = loadDestinationCoordinates();
 let balanceDueCruise = null;
@@ -133,16 +141,44 @@ function showStatus(message, kind = "info") {
 }
 
 function loadCruises() {
+  let saved;
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return [];
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed)) throw new Error("Saved cruise data is not a list.");
-    return parsed.map((item) => normalizeCruise(item));
+    saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === null) return [];
   } catch (error) {
+    cruiseStorageIssue = { kind: "unreadable", raw: null, error: error.message };
+    queueMicrotask(() => showStatus(`Could not read saved cruises: ${error.message}`, "error"));
+    return [];
+  }
+
+  rawSavedCruiseData = saved;
+  let parsed;
+  try {
+    parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error("Saved cruise data is not a list.");
+  } catch (error) {
+    cruiseStorageIssue = { kind: "unreadable", raw: saved, error: error.message };
     queueMicrotask(() => showStatus(`Could not load saved cruises: ${error.message}`, "error"));
     return [];
   }
+
+  const loaded = [];
+  const invalidRecords = [];
+  parsed.forEach((record, index) => {
+    try {
+      loaded.push(normalizeCruise(record));
+    } catch (error) {
+      invalidRecords.push({ index, record, error: error.message });
+    }
+  });
+  if (invalidRecords.length) {
+    cruiseStorageIssue = { kind: "invalid-records", raw: saved, invalidRecords };
+    queueMicrotask(() => showStatus(
+      `${invalidRecords.length} saved cruise record${invalidRecords.length === 1 ? "" : "s"} could not be loaded. Saving is disabled until you resolve them.`,
+      "error"
+    ));
+  }
+  return loaded;
 }
 
 function loadDestinations(cruiseList) {
@@ -207,7 +243,11 @@ function collectDestinations(savedDestinations, cruiseList) {
   return [...unique.values()].sort((a, b) => a.localeCompare(b));
 }
 
-function saveCruises(nextCruises, importedDestinations = [], importedCoordinates = {}) {
+function saveCruises(nextCruises, importedDestinations = [], importedCoordinates = {}, allowRecovery = false) {
+  if (cruiseStorageIssue && !allowRecovery) {
+    showStatus("Cruise data could not be fully loaded. Resolve the recovery warning before saving changes.", "error");
+    return false;
+  }
   try {
     const nextCoordinates = normalizeDestinationCoordinates({
       ...destinationCoordinates,
@@ -230,6 +270,59 @@ function saveCruises(nextCruises, importedDestinations = [], importedCoordinates
     showStatus(`Could not save your cruises in this browser: ${error.message}`, "error");
     return false;
   }
+}
+
+function renderCruiseRecoveryNotice() {
+  const issue = cruiseStorageIssue;
+  elements.cruiseRecoveryNotice.hidden = !issue;
+  if (!issue) return;
+
+  if (issue.kind === "invalid-records") {
+    const invalidCount = issue.invalidRecords.length;
+    elements.cruiseRecoveryMessage.textContent =
+      `${invalidCount} saved cruise record${invalidCount === 1 ? "" : "s"} could not be loaded. ` +
+      `${cruises.length} valid voyage${cruises.length === 1 ? " remains" : "s remain"} available. ` +
+      "Saving is paused to protect the original data. Download a recovery copy, then remove the invalid records or replace the collection with an import.";
+    elements.removeInvalidCruises.hidden = false;
+  } else {
+    elements.cruiseRecoveryMessage.textContent =
+      `Saved cruise data could not be read${issue.error ? `: ${issue.error}` : ""}. ` +
+      "Saving is paused to protect it. Download the original data, then use Replace saved voyages with a valid backup to recover.";
+    elements.removeInvalidCruises.hidden = true;
+  }
+  elements.downloadCruiseRecovery.hidden = issue.raw === null;
+}
+
+function downloadRawCruiseData() {
+  if (rawSavedCruiseData === null) {
+    showStatus("The original saved cruise data could not be read, so a recovery download is unavailable.", "error");
+    return false;
+  }
+  const url = URL.createObjectURL(new Blob([rawSavedCruiseData], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = CRUISE_RECOVERY_FILENAME;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+function saveAfterResolvingCruiseData(nextCruises, importedDestinations = [], importedCoordinates = {}) {
+  if (!cruiseStorageIssue) {
+    return saveCruises(nextCruises, importedDestinations, importedCoordinates);
+  }
+  if (!downloadRawCruiseData()) return false;
+  if (!window.confirm(
+    "The original saved cruise data has been downloaded. Replace the collection with this validated data?"
+  )) return false;
+
+  const saved = saveCruises(nextCruises, importedDestinations, importedCoordinates, true);
+  if (saved) {
+    cruiseStorageIssue = null;
+    rawSavedCruiseData = null;
+    renderCruises();
+  }
+  return saved;
 }
 
 function normalizeCruise(source) {
@@ -686,6 +779,7 @@ function renderCruiseMap() {
 }
 
 function renderCruises() {
+  renderCruiseRecoveryNotice();
   const filtered = getFilteredCruises();
   const sorters = {
     nightly: (a, b) => a.cost_per_night_total - b.cost_per_night_total,
@@ -944,8 +1038,9 @@ function createCruiseCard(cruise, historyStats) {
   card.querySelector(".save-pdf-button").addEventListener("click", () => downloadCruisePdf(cruise));
   card.querySelector(".delete-button").addEventListener("click", () => {
     if (window.confirm(`Delete ${cruise.cruise_number} from your saved voyages?`)) {
-      saveCruises(cruises.filter((item) => item.id !== cruise.id));
-      showStatus(`${cruise.cruise_number} was deleted.`, "success");
+      if (saveCruises(cruises.filter((item) => item.id !== cruise.id))) {
+        showStatus(`${cruise.cruise_number} was deleted.`, "success");
+      }
     }
   });
   markPaidButton.addEventListener("click", () => markCruiseBalancePaid(cruise));
@@ -1057,6 +1152,10 @@ function renderSettingsDestinations() {
 }
 
 function saveDestinations(nextDestinations, nextCoordinates = destinationCoordinates) {
+  if (cruiseStorageIssue) {
+    showStatus("Cruise data could not be fully loaded. Resolve the recovery warning before saving changes.", "error");
+    return false;
+  }
   const sorted = collectDestinations(nextDestinations, []);
   try {
     localStorage.setItem(DESTINATIONS_STORAGE_KEY, JSON.stringify(sorted));
@@ -1213,6 +1312,23 @@ function updateRemainingBalance() {
 
 elements.manualAddButton.addEventListener("click", () => openEditor(null));
 elements.emptyManualButton.addEventListener("click", () => openEditor(null));
+elements.downloadCruiseRecovery.addEventListener("click", downloadRawCruiseData);
+elements.removeInvalidCruises.addEventListener("click", () => {
+  if (cruiseStorageIssue?.kind !== "invalid-records") return;
+  const invalidCount = cruiseStorageIssue.invalidRecords.length;
+  if (!downloadRawCruiseData()) return;
+  if (!window.confirm(
+    `A recovery copy of the original saved data has been downloaded. Remove ${invalidCount} invalid record${invalidCount === 1 ? "" : "s"} and keep the ${cruises.length} valid voyage${cruises.length === 1 ? "" : "s"}?`
+  )) return;
+  if (!saveCruises(cruises, [], {}, true)) return;
+  cruiseStorageIssue = null;
+  rawSavedCruiseData = null;
+  renderCruises();
+  showStatus(
+    `Removed ${invalidCount} invalid cruise record${invalidCount === 1 ? "" : "s"}. The original data is available in the downloaded recovery copy.`,
+    "success"
+  );
+});
 elements.shipFilter.addEventListener("change", renderCruises);
 elements.statusFilter.addEventListener("change", () => {
   elements.mapStatusFilter.value = elements.statusFilter.value;
@@ -1364,6 +1480,10 @@ const destinationEditForm = document.querySelector("#destination-edit-form");
 const closeDestinationEdit = () => document.querySelector("#destination-edit-dialog").close();
 destinationEditForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (cruiseStorageIssue) {
+    showStatus("Cruise data could not be fully loaded. Resolve the recovery warning before saving changes.", "error");
+    return;
+  }
   const original = document.querySelector("#destination-edit-original").value;
   const name = document.querySelector("#destination-edit-name").value.trim();
   const latitude = document.querySelector("#destination-edit-lat").value.trim();
@@ -1429,6 +1549,12 @@ document.querySelector("#cancel-destination-edit-button").addEventListener("clic
 document.querySelector("#close-destination-edit-button").addEventListener("click", closeDestinationEdit);
 
 document.querySelector("#export-button").addEventListener("click", () => {
+  if (cruiseStorageIssue) {
+    if (downloadRawCruiseData()) {
+      showStatus("Exported the untouched saved cruise data for recovery.", "success");
+    }
+    return;
+  }
   const contents = JSON.stringify({
     app: "cunard-queens-grill-tracker",
     schemaVersion: 2,
@@ -1448,6 +1574,10 @@ document.querySelector("#export-button").addEventListener("click", () => {
 document.querySelector("#import-button").addEventListener("click", () => {
   elements.importForm.reset();
   elements.importError.hidden = true;
+  elements.importMergeOption.disabled = Boolean(cruiseStorageIssue);
+  if (cruiseStorageIssue) {
+    elements.importForm.querySelector('input[name="import-mode"][value="replace"]').checked = true;
+  }
   resetImportPreview();
   elements.importDialog.showModal();
 });
@@ -1493,6 +1623,11 @@ elements.importForm.addEventListener("submit", (event) => {
   }
   try {
     const mode = new FormData(elements.importForm).get("import-mode");
+    if (cruiseStorageIssue && mode !== "replace") {
+      elements.importError.textContent = "Saved cruise data has not been fully loaded. Only Replace saved voyages is available until it is recovered.";
+      elements.importError.hidden = false;
+      return;
+    }
     const imported = mode === "replace"
       ? pendingImport.importable
       : pendingImport.diff.added.map((entry) => pendingImport.rows[entry.index].cruise)
@@ -1501,11 +1636,8 @@ elements.importForm.addEventListener("submit", (event) => {
       ? imported.length
       : pendingImport.diff.added.length + pendingImport.diff.updated.length;
     const next = mode === "replace" ? imported : mergeCruises(cruises, pendingImport);
-    if (!saveCruises(
-      next,
-      pendingImport.backup.destinations,
-      pendingImport.importedCoordinates
-    )) return;
+    const save = cruiseStorageIssue ? saveAfterResolvingCruiseData : saveCruises;
+    if (!save(next, pendingImport.backup.destinations, pendingImport.importedCoordinates)) return;
     elements.importDialog.close();
     showStatus(`${importedCount} cruise${importedCount === 1 ? "" : "s"} imported (${mode === "replace" ? "replaced" : "merged"}).`, "success");
   } catch (error) {
@@ -1619,9 +1751,12 @@ function renderImportPreview() {
   }
 
   const mode = new FormData(elements.importForm).get("import-mode");
+  elements.importMergeOption.disabled = Boolean(cruiseStorageIssue);
   elements.importReplaceSummary.hidden = mode !== "replace";
   elements.importReplaceSummary.textContent = mode === "replace"
-    ? `Replace will overwrite ${cruises.length} existing voyage${cruises.length === 1 ? "" : "s"}.`
+    ? cruiseStorageIssue
+      ? `Replace will overwrite the ${cruises.length} readable voyage${cruises.length === 1 ? "" : "s"} and unreadable saved data. The original data will be downloaded first.`
+      : `Replace will overwrite ${cruises.length} existing voyage${cruises.length === 1 ? "" : "s"}.`
     : "";
   elements.importConfirmButton.disabled = preview.importable.length === 0;
 }

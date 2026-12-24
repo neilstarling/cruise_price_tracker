@@ -122,6 +122,12 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
 .status-message { margin: 0 0 18px; padding: 12px 15px; border: 1px solid #e8d9b8; border-radius: 3px; color: var(--navy); background: #fbf6e9; font-size: 13.8px; line-height: 1.5; }
 .status-message[data-kind="error"] { border-color: #ecc8c4; color: #7a2c28; background: #fff5f4; }
 .status-message[data-kind="success"] { border-color: #c9decf; color: #285b39; background: #f3fbf5; }
+.cruise-recovery-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; padding: 14px 16px; border: 1px solid #ecc8c4; border-left: 4px solid var(--danger); border-radius: 4px; color: #7a2c28; background: #fff5f4; font-size: 12.65px; line-height: 1.55; }
+.cruise-recovery-notice[hidden] { display: none; }
+.cruise-recovery-notice strong { display: block; margin-bottom: 3px; }
+.cruise-recovery-notice p { margin: 0; }
+.cruise-recovery-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 7px; }
+.cruise-recovery-actions .button { min-height: 34px; padding: 0 10px; font-size: 11.5px; }
 .balance-due-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 13px; margin: -8px 0 24px; padding: 11px 13px; border: 1px solid #e2ded3; border-left: 4px solid var(--navy-soft); border-radius: 4px; color: var(--navy); background: #fbfaf6; }
 .balance-due-strip[hidden] { display: none; }
 .balance-due-strip[data-urgency="approaching"] { border-color: #ead9b7; border-left-color: var(--gold); background: #fbf6e9; }
@@ -319,6 +325,8 @@ h2 { color: var(--navy); font: 500 35.65px/1.2 "Playfair Display", Georgia, seri
   .print-button { grid-column: 1 / -1; justify-self: start; }
   .balance-due-strip { grid-template-columns: auto minmax(0, 1fr); gap: 9px 11px; margin-top: -8px; }
   .balance-due-actions { grid-column: 2; flex-wrap: wrap; }
+  .cruise-recovery-notice { align-items: stretch; flex-direction: column; }
+  .cruise-recovery-actions { flex-direction: column; align-items: stretch; }
   .balance-paid-fields { grid-template-columns: 1fr; gap: 4px; }
   .card-top { padding: 18px 16px 13px; }
   .card-actions { max-width: 190px; }
